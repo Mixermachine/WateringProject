@@ -14,8 +14,18 @@
 
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 
-import { callService, listEntries, sleep, waitForHomeAssistant } from "../harness/api";
-import { openHome, pluginUrl, token } from "../harness/state";
+import {
+  callService,
+  createUser,
+  listEntries,
+  loginAs,
+  sleep,
+  waitForHomeAssistant,
+} from "../harness/api";
+import { browserInit, openHome, pluginUrl, token } from "../harness/state";
+
+/** Second, deliberately non-admin account: the tab must not be admin-only. */
+const GUEST = { name: "E2E Guest", username: "e2e-guest", password: "e2e-guest-password-123" };
 
 test.describe.configure({ mode: "serial" });
 
@@ -125,7 +135,7 @@ test("installs the published Watering Project release through the HACS UI", asyn
     expect(created?.state).toBe("loaded");
   });
 
-  await test.step("the sidebar tab appears on its own and renders plant data", async () => {
+  await test.step("the sidebar tab appears on its own, without a reload", async () => {
     // Home Assistant offers to name/assign the devices the flow just created; that
     // dialog makes the rest of the page inert, so close it before looking around.
     const skip = page.getByRole("button", { name: /skip and finish/i });
@@ -137,10 +147,97 @@ test("installs the published Watering Project release through the HACS UI", asyn
     // moment the entry is set up, the way add-ons' ingress panels do.
     const link = page.locator("ha-sidebar").getByRole("link", { name: "Watering Project" });
     await expect(link).toBeVisible({ timeout: 60_000 });
-    await link.click();
+  });
+
+  await test.step("the tab opens our view, laid out correctly", async () => {
+    // Scoped to this step: the HACS restart earlier legitimately drops websockets,
+    // which would otherwise drown out real bundle errors.
+    const errors: string[] = [];
+    const onPageError = (error: Error) => errors.push(error.message);
+    const onConsole = (message: { type: () => string; text: () => string }) => {
+      if (message.type() === "error") {
+        errors.push(message.text());
+      }
+    };
+    page.on("pageerror", onPageError);
+    page.on("console", onConsole);
+
+    await page.locator("ha-sidebar").getByRole("link", { name: "Watering Project" }).click();
+    await expect(page).toHaveURL(/\/watering-project$/);
+
+    // Our element is mounted by Home Assistant's own panel wrapper, so the page
+    // keeps the standard header instead of becoming a fullscreen takeover.
+    await expect(page.locator("ha-panel-custom")).toHaveCount(1);
+    await expect(page.locator("watering-project-panel")).toHaveCount(1);
+
     const card = page.locator("watering-project-card");
-    await card.waitFor({ state: "attached", timeout: 120_000 });
+    await expect(card).toBeVisible({ timeout: 120_000 });
+    await expect(card.locator("ha-card")).toHaveCount(1);
+
+    // Laid out, not collapsed to nothing.
+    const box = await card.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThan(200);
+    expect(box?.width ?? 0).toBeGreaterThan(300);
+
+    // Real data from the fake sensors: the thirsty plants in the dry section,
+    // grouped by room, and nothing empty.
     await expect(card.locator("[data-section='dry']")).toBeVisible();
-    await expect(card.getByText("Ficus")).toBeVisible();
+    await expect(card.locator("[data-section='dry']")).toContainText("Ficus");
+    await expect(card.locator("[data-section='dry'] .room-title").first()).toBeVisible();
+    await expect(card.locator("[data-section='healthy']")).toContainText("Cactus");
+    await expect(card.locator("[data-section='healthy']")).not.toContainText("Ficus");
+
+    await page.screenshot({ path: "test-results/panel-view.png", fullPage: true });
+
+    page.off("pageerror", onPageError);
+    page.off("console", onConsole);
+    expect(errors).toEqual([]);
+  });
+
+  await test.step("a non-admin user gets the same tab and data", async () => {
+    await createUser(token, GUEST.name, GUEST.username, GUEST.password);
+    const guestTokens = await loginAs(GUEST.username, GUEST.password);
+
+    // A separate context, not just a second page: localStorage is per origin, so a
+    // second page would overwrite the admin's tokens (and inherit them back).
+    const guestContext = await (page.context().browser()?.newContext() ??
+      Promise.reject(new Error("no browser available")));
+    const guestPage = await guestContext.newPage();
+    await browserInit(guestPage, guestTokens);
+    await guestPage.goto("/");
+    await guestPage.locator("ha-sidebar").waitFor({ state: "visible", timeout: 120_000 });
+
+    const guestLink = guestPage.locator("ha-sidebar").getByRole("link", {
+      name: "Watering Project",
+    });
+    await expect(guestLink).toBeVisible({ timeout: 60_000 });
+    await guestLink.click();
+
+    const guestCard = guestPage.locator("watering-project-card");
+    await expect(guestCard).toBeVisible({ timeout: 120_000 });
+    await expect(guestCard.locator("[data-section='dry']")).toContainText("Ficus");
+    await guestPage.screenshot({ path: "test-results/panel-view-guest.png", fullPage: true });
+    await guestContext.close();
+  });
+
+  await test.step("removing the integration removes the tab, live", async () => {
+    const sidebarLink = page.locator("ha-sidebar").getByRole("link", {
+      name: "Watering Project",
+    });
+
+    // Through the UI, the way a user does it: integration page -> menu -> Delete.
+    await page.goto("/config/integrations/integration/watering_project");
+    // Button order on that page: page menu, entry menu, then per-device menus.
+    await page.getByRole("button", { name: "Menu" }).nth(1).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    // The confirmation is a modal without a `dialog` role Playwright can target, so
+    // key off its text and the confirm button's exact label ("Delete" is also the
+    // menu item, but that one's role is menuitem).
+    await expect(page.getByText("Delete Watering Project?")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+
+    await expect(sidebarLink).toHaveCount(0, { timeout: 60_000 });
+    const entries = await listEntries(token);
+    expect(entries.filter((entry) => entry.domain === "watering_project")).toEqual([]);
   });
 });

@@ -153,7 +153,38 @@ async function finishOnboarding(token: string): Promise<void> {
   }
 }
 
-async function login(): Promise<Tokens> {
+export async function loginAs(username: string, password: string): Promise<Tokens> {
+  return login(username, password);
+}
+
+/**
+ * Create a user that is NOT an admin, and give it a password so it can log in.
+ *
+ * `config/auth/create` alone creates a user with no credentials (the UI then adds
+ * them), so the second command is what makes the account usable.
+ */
+export async function createUser(
+  token: string,
+  name: string,
+  username: string,
+  password: string,
+): Promise<string> {
+  // `group_ids` is not optional in practice: a user without the `system-users`
+  // group has no permissions at all and reads zero entities (Home Assistant's own
+  // UI passes this group too).
+  const created = await wsCommand<{ user: { id: string } }>(token, "config/auth/create", {
+    name,
+    group_ids: ["system-users"],
+  });
+  await wsCommand(token, "config/auth_provider/homeassistant/create", {
+    user_id: created.user.id,
+    username,
+    password,
+  });
+  return created.user.id;
+}
+
+async function login(username = USERNAME, password = PASSWORD): Promise<Tokens> {
   const flow = await request<{ flow_id: string }>("/auth/login_flow", {
     method: "POST",
     body: { client_id: CLIENT_ID, handler: ["homeassistant", null], redirect_uri: CLIENT_ID },
@@ -162,7 +193,7 @@ async function login(): Promise<Tokens> {
     `/auth/login_flow/${flow.flow_id}`,
     {
       method: "POST",
-      body: { client_id: CLIENT_ID, username: USERNAME, password: PASSWORD },
+      body: { client_id: CLIENT_ID, username, password },
     },
   );
   if (step.result === undefined || step.errors) {
@@ -229,6 +260,13 @@ export async function listEntries(
   token: string,
 ): Promise<Array<{ entry_id: string; domain: string; state: string; options: Record<string, unknown> }>> {
   return request("/api/config/config_entries/entry", { token });
+}
+
+export async function removeEntry(token: string, entryId: string): Promise<void> {
+  await request(`/api/config/config_entries/entry/${entryId}`, {
+    method: "DELETE",
+    token,
+  });
 }
 
 export async function setOptions(

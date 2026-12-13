@@ -28,7 +28,16 @@ What makes this lane different from `tests/e2e`:
    - searches the repo, opens it, clicks *Download* and confirms the version,
    - restarts Home Assistant the way HACS tells users to (`homeassistant.restart`),
    - *Settings → Devices & services → Add integration → Watering Project → Submit*,
-   - opens the sidebar tab and asserts the card renders the dry section with `Ficus`.
+   - requires the sidebar tab to appear **without a reload**, opens it and checks the
+     view is actually laid out: our panel element inside Home Assistant's panel
+     wrapper, a rendered card with non-zero size, the dry section with `Ficus`, the
+     room headings, `Cactus` only in the well-watered section, and no console or
+     page errors on that route,
+   - repeats the tab + data check as a **non-admin** user (separate browser context,
+     `system-users` group), because the tab is not supposed to be admin-only,
+   - deletes the integration through the UI (integration page → menu → Delete) and
+     requires the tab to disappear from the open browser, then confirms via the API
+     that the entry is gone.
 
 If the release is broken — bad `manifest.json`, missing card bundle, unregistered
 panel — the last step fails. That is the point of the lane.

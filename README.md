@@ -670,8 +670,10 @@ downloads a browser image.
 ### L4b — install lane (HACS in a browser) — implemented
 
 `tests/e2e-install` installs the **published release** into a pristine Home Assistant
-through the HACS UI: custom repository → download → restart → add integration → open
-the sidebar tab. No file copy, no mount of `custom_components/watering_project`, no
+through the HACS UI: custom repository → download → restart → add integration → the
+sidebar tab appears **without a reload** → the view is checked (layout, sections,
+rooms, no console errors) → the same tab and data for a **non-admin** user → deleting
+the integration makes the tab disappear live. No file copy, no mount of `custom_components/watering_project`, no
 Node on the Home Assistant side.
 
 The container image ships Home Assistant and HACS only (`docker/e2e-install.Dockerfile`);
