@@ -9,3 +9,5 @@ rm -rf config/.storage config/custom_components config/.cloud config/.uuid \
        config/*.db config/*.db-* config/deps config/tts config/blueprints \
        config/secrets.yaml config/.auth .auth test-results
 mkdir -p config
+# HACS's credential has to exist before Home Assistant boots; see seed-hacs.mjs.
+node seed-hacs.mjs

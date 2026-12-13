@@ -44,6 +44,10 @@ jobs:
           fi
       - name: Build the image (Home Assistant + HACS, never the integration)
         run: docker compose build
+      - name: Seed HACS's credential (before Home Assistant boots)
+        env:
+          HACS_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node seed-hacs.mjs
       - name: Start Home Assistant
         run: docker compose up -d
       - name: Install Watering Project through the HACS UI
