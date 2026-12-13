@@ -673,7 +673,7 @@ downloads a browser image.
 through the HACS UI: custom repository → download → restart → add integration → the
 sidebar tab appears **without a reload** → the view is checked (layout, sections,
 rooms, no console errors) → the same tab and data for a **non-admin** user → deleting
-the integration makes the tab disappear live. No file copy, no mount of `custom_components/watering_project`, no
+the integration makes the tab disappear live → reinstalling brings tab and data back. No file copy, no mount of `custom_components/watering_project`, no
 Node on the Home Assistant side.
 
 The container image ships Home Assistant and HACS only (`docker/e2e-install.Dockerfile`);

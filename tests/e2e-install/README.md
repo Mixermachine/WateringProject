@@ -37,7 +37,10 @@ What makes this lane different from `tests/e2e`:
      `system-users` group), because the tab is not supposed to be admin-only,
    - deletes the integration through the UI (integration page → menu → Delete) and
      requires the tab to disappear from the open browser, then confirms via the API
-     that the entry is gone.
+     that the entry is gone,
+   - reinstalls it right away and requires the tab and the plant data to come back —
+     the re-add path that used to bounce the frontend route, so it is a regression
+     check rather than a formality.
 
 If the release is broken — bad `manifest.json`, missing card bundle, unregistered
 panel — the last step fails. That is the point of the lane.

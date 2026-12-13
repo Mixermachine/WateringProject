@@ -108,41 +108,10 @@ test("installs the published Watering Project release through the HACS UI", asyn
 
   await test.step("add the integration through the UI", async () => {
     await openHome(page);
-    await page.goto("/config/integrations/dashboard");
-    await page.getByRole("button", { name: /add integration/i }).click();
-    await page.getByPlaceholder(/search integrations/i).fill("Watering Project");
-    await page.getByRole("button", { name: "Watering Project" }).first().click();
-    await page.screenshot({ path: "test-results/after-add-integration.png" });
-
-    // The flow has no fields, so it is Submit (step) and Finish (success) clicks.
-    const button = (name: RegExp) => page.getByRole("button", { name }).first();
-    for (let attempt = 0; attempt < 40; attempt += 1) {
-      const entries = await listEntries(token);
-      if (entries.some((entry) => entry.domain === "watering_project")) {
-        break;
-      }
-      for (const name of [/^submit$/i, /^finish$/i, /^create entry$/i]) {
-        const candidate = button(name);
-        if (await candidate.isVisible().catch(() => false)) {
-          await candidate.click().catch(() => undefined);
-        }
-      }
-      await sleep(1_500);
-    }
-
-    const entries = await listEntries(token);
-    const created = entries.find((entry) => entry.domain === "watering_project");
-    expect(created?.state).toBe("loaded");
+    await addIntegrationThroughUi(page);
   });
 
   await test.step("the sidebar tab appears on its own, without a reload", async () => {
-    // Home Assistant offers to name/assign the devices the flow just created; that
-    // dialog makes the rest of the page inert, so close it before looking around.
-    const skip = page.getByRole("button", { name: /skip and finish/i });
-    if (await skip.isVisible().catch(() => false)) {
-      await skip.click();
-    }
-
     // No reload, no navigation: the panel must show up live in the sidebar the
     // moment the entry is set up, the way add-ons' ingress panels do.
     const link = page.locator("ha-sidebar").getByRole("link", { name: "Watering Project" });
@@ -240,4 +209,78 @@ test("installs the published Watering Project release through the HACS UI", asyn
     const entries = await listEntries(token);
     expect(entries.filter((entry) => entry.domain === "watering_project")).toEqual([]);
   });
+
+  await test.step("reinstalling brings the tab and the data back", async () => {
+    const sidebarLink = page.locator("ha-sidebar").getByRole("link", {
+      name: "Watering Project",
+    });
+
+    // Re-adding a just-removed integration is the case that used to break the
+    // frontend route (an unload-time panel removal made the next visit bounce to
+    // /home/overview), so this is a regression check, not a formality.
+    await addIntegrationThroughUi(page);
+
+    await expect(sidebarLink).toBeVisible({ timeout: 60_000 });
+    await sidebarLink.click();
+    const card = page.locator("watering-project-card");
+    await expect(card.locator("[data-section='dry']")).toContainText("Ficus", {
+      timeout: 120_000,
+    });
+    await expect(card.locator("[data-section='healthy']")).toContainText("Cactus");
+    await page.screenshot({ path: "test-results/panel-view-reinstalled.png", fullPage: true });
+  });
 });
+
+/**
+ * Add the integration the way the UI does: picker -> tile -> flow -> Finish.
+ *
+ * The flow has no fields, so it is Submit (step) and Finish (success) clicks; the
+ * loop stops as soon as the entry exists, which is what actually matters.
+ */
+async function addIntegrationThroughUi(page: Page): Promise<void> {
+  await page.goto("/config/integrations/dashboard");
+  await page.getByRole("button", { name: /add integration/i }).click();
+  await page.getByPlaceholder(/search integrations/i).fill("Watering Project");
+  await page.getByRole("button", { name: "Watering Project" }).first().click();
+  await page.screenshot({ path: "test-results/after-add-integration.png" });
+
+  const button = (name: RegExp) => page.getByRole("button", { name }).first();
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const entries = await listEntries(token);
+    if (entries.some((entry) => entry.domain === "watering_project")) {
+      break;
+    }
+    for (const name of [/^submit$/i, /^finish$/i, /^create entry$/i]) {
+      const candidate = button(name);
+      if (await candidate.isVisible().catch(() => false)) {
+        await candidate.click().catch(() => undefined);
+      }
+    }
+    await sleep(1_500);
+  }
+
+  const created = (await listEntries(token)).find(
+    (entry) => entry.domain === "watering_project",
+  );
+  expect(created?.state).toBe("loaded");
+  await dismissDeviceDialog(page);
+}
+
+/**
+ * Close Home Assistant's "Name and assign" step.
+ *
+ * After the flow creates devices, Home Assistant opens a dialog to name them and
+ * pick areas. It makes the rest of the page inert (role queries see nothing) and
+ * keeps intercepting pointer events until it is gone, so every assertion after an
+ * install has to wait for it to detach.
+ */
+async function dismissDeviceDialog(page: Page): Promise<void> {
+  const skip = page.getByRole("button", { name: /skip and finish/i });
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click();
+  }
+  await page
+    .locator("dialog-data-entry-flow")
+    .waitFor({ state: "detached", timeout: 30_000 })
+    .catch(() => undefined);
+}
