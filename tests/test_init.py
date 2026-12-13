@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from custom_components.watering_project import async_setup_entry
 from custom_components.watering_project.const import MIN_HOMEASSISTANT_VERSION
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from tests.helpers import add_entry, add_plant
 
@@ -80,10 +80,17 @@ async def test_sidebar_panel_is_registered_and_removed(
     )
     from homeassistant.components import frontend
 
+    # The sidebar is rendered from `hass.panels`; without this event an open
+    # frontend keeps the old sidebar until the user reloads the page.
+    panel_events: list[Event] = []
+    unsub = hass.bus.async_listen(frontend.EVENT_PANELS_UPDATED, panel_events.append)
+
     entry = add_entry(hass)
     add_plant(hass, entry, "ficus")
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+
+    assert panel_events, "registering the tab must tell the frontend to refetch panels"
 
     panel = hass.data[frontend.DATA_PANELS][PANEL_URL_PATH]
     assert panel.sidebar_title == PANEL_TITLE
@@ -104,9 +111,12 @@ async def test_sidebar_panel_is_registered_and_removed(
     await hass.async_block_till_done()
     assert PANEL_URL_PATH in hass.data[frontend.DATA_PANELS]
 
+    panel_events.clear()
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert PANEL_URL_PATH not in hass.data[frontend.DATA_PANELS]
+    assert panel_events, "removing the tab must tell the frontend to refetch panels"
+    unsub()
 
 
 def test_yaml_configuration_is_refused(caplog: pytest.LogCaptureFixture) -> None:

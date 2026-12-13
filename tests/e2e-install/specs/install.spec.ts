@@ -125,9 +125,19 @@ test("installs the published Watering Project release through the HACS UI", asyn
     expect(created?.state).toBe("loaded");
   });
 
-  await test.step("the sidebar tab renders plant data", async () => {
-    await openHome(page);
-    await page.getByRole("link", { name: "Watering Project" }).click();
+  await test.step("the sidebar tab appears on its own and renders plant data", async () => {
+    // Home Assistant offers to name/assign the devices the flow just created; that
+    // dialog makes the rest of the page inert, so close it before looking around.
+    const skip = page.getByRole("button", { name: /skip and finish/i });
+    if (await skip.isVisible().catch(() => false)) {
+      await skip.click();
+    }
+
+    // No reload, no navigation: the panel must show up live in the sidebar the
+    // moment the entry is set up, the way add-ons' ingress panels do.
+    const link = page.locator("ha-sidebar").getByRole("link", { name: "Watering Project" });
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    await link.click();
     const card = page.locator("watering-project-card");
     await card.waitFor({ state: "attached", timeout: 120_000 });
     await expect(card.locator("[data-section='dry']")).toBeVisible();

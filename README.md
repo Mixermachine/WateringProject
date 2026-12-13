@@ -395,7 +395,9 @@ plants — the mitigation for "suspect plants are never notified as thirsty".
 
 The surface is a **dedicated sidebar tab** (`Watering Project`, `mdi:sprout`) that the
 integration registers itself — no Lovelace dashboard, no resource, no `lovelace` storage
-write. Adding the integration is the whole installation.
+write. Adding the integration is the whole installation, and the tab appears in an
+already-open browser: Home Assistant fires `panels_updated` on registration, so no
+reload is needed (the same event is fired again when the tab is removed).
 
 ```text
 sidebar: Watering Project (mdi:sprout)
@@ -519,7 +521,10 @@ top-level `watering_project/` folder — unzip it into `/config/custom_component
    No Node, no npm, no Python install needed on the HA host.
 2. Restart Home Assistant.
 3. Add the integration (Settings → Devices & services → Add integration → *Watering Project*).
-   The **Watering Project** sidebar tab appears immediately; nothing else to install.
+   The **Watering Project** sidebar tab appears immediately, without a reload; nothing else
+   to install. Home Assistant then offers its own *Name and assign* dialog for the plant
+   devices it just created — naming them and giving them an area is optional but gives the
+   card its rooms.
 
 ### Upgrade
 
