@@ -15,10 +15,14 @@ What makes this lane different from `tests/e2e`:
 
 ## What all of it does in the browser
 
-1. `harness/global-setup.ts` onboards Home Assistant, seeds HACS's GitHub credential,
-   waits until HACS reports `loaded`, and adds the `dev/fake_plants` fixture entry
-   (moisture sensors so the installed card has data).
-2. `specs/install.spec.ts`, in order:
+1. `seed-hacs.mjs` runs **before** Home Assistant boots and writes HACS's config
+   entry (its GitHub credential) into an otherwise empty config-entry store — HACS
+   cannot be authorized headlessly. Home Assistant appends its own system entries on
+   first start.
+2. `harness/global-setup.ts` onboards Home Assistant, asserts the HACS entry reached
+   `loaded`, and adds the `dev/fake_plants` fixture entry (moisture sensors so the
+   installed card has data).
+3. `specs/install.spec.ts`, in order:
    - asserts no **Watering Project** sidebar tab exists yet,
    - opens HACS → top-right menu → *Custom repositories* → URL + type *Integration* → *Add*,
    - searches the repo, opens it, clicks *Download* and confirms the version,
@@ -35,7 +39,7 @@ panel — the last step fails. That is the point of the lane.
 - Node 22+
 - A GitHub token for HACS: **classic PAT, no scopes** (public read is enough).
   HACS 2.x only supports the OAuth *device* flow at setup, which needs a human on
-  github.com, so the harness writes HACS's config entry with the token instead:
+  github.com, so `seed-hacs.mjs` writes its config entry with a token instead:
 
   ```sh
   echo "HACS_TOKEN=$(gh auth token)" > .env.local   # gitignored
@@ -73,5 +77,6 @@ plumbing and drive *Settings → Marketplace → Add from link* instead; the spe
 ## CI
 
 `.github/workflows/install.yml` runs this lane on `release: published`, on demand and
-weekly. It fails loudly when `HACS_TOKEN` is missing instead of silently passing an
-unauthenticated (rate-limited) HACS.
+weekly. It uses `secrets.HACS_TOKEN` when set and otherwise the workflow's own
+`GITHUB_TOKEN` (enough for public repositories), and fails loudly when neither is
+available instead of silently running a rate-limited HACS.
