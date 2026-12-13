@@ -12,8 +12,9 @@
  * the lane is meant to prove (download, install, restart, integration setup,
  * sidebar tab) still happens through the UI.
  *
- * Token: `HACS_TOKEN` (a classic GitHub token with no scopes is enough). HACS will
- * run without one for a handful of API calls, but rate limits make that flaky.
+ * Token: `HACS_TOKEN` (a classic GitHub token with no scopes is enough). Read from
+ * the environment or from the gitignored `.env.local`, so it never appears in a
+ * command line, a CI log or a commit.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,6 +51,7 @@ function loadLocalEnv(): void {
 }
 
 loadLocalEnv();
+
 const STATE_PATH = resolve(ROOT, ".auth/state.json");
 
 /**
