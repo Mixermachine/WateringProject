@@ -17,7 +17,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import {
@@ -66,13 +66,25 @@ async function ensureHacsEntry(tokens: Tokens): Promise<void> {
     return;
   }
 
-  compose("stop", "homeassistant");
-  try {
-    seedHacsEntry();
-  } finally {
+  // The config-entry store is written with a delay; on a freshly onboarded instance
+  // the file can still be missing the first time we stop Home Assistant. Retry
+  // stop/seed/start instead of failing the lane on a flush race.
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    compose("stop", "homeassistant");
+    if (existsSync(ENTRIES_STORE) && statSync(ENTRIES_STORE).size > 0) {
+      seedHacsEntry();
+      compose("start", "homeassistant");
+      await waitForHomeAssistant();
+      return;
+    }
     compose("start", "homeassistant");
+    await waitForHomeAssistant();
+    await sleep(5_000);
   }
-  await waitForHomeAssistant();
+  throw new Error(
+    `${ENTRIES_STORE} never appeared; Home Assistant did not flush its config ` +
+      `entries, so HACS cannot be seeded.`,
+  );
 }
 
 function seedHacsEntry(): void {
