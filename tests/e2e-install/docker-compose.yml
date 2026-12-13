@@ -1,0 +1,22 @@
+# Install e2e: a real Home Assistant that has never seen Watering Project.
+#
+# The image carries Home Assistant and HACS only. `dev/fake_plants` is mounted
+# because it is the fake-hardware fixture that provides moisture sensors — it is not
+# the integration under test and is added as its own config entry in the harness.
+services:
+  homeassistant:
+    build:
+      context: ../..
+      dockerfile: docker/e2e-install.Dockerfile
+    image: watering-project-e2e-install
+    container_name: watering-project-e2e-install
+    # `homeassistant.restart` (used by the spec, like HACS tells users to) exits the
+    # process; the restart policy brings the container back.
+    restart: unless-stopped
+    ports:
+      - "8124:8123"
+    environment:
+      TZ: UTC
+    volumes:
+      - ./config:/config
+      - ../../dev/fake_plants:/config/custom_components/fake_plants:ro

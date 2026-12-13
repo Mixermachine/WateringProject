@@ -1,0 +1,77 @@
+# Install lane — HACS, in a browser
+
+Proves that a user can install **Watering Project** with no terminal, no file copy,
+no Node, no Python: HACS → custom repository → download → restart → add integration.
+
+What makes this lane different from `tests/e2e`:
+
+| | `tests/e2e` | `tests/e2e-install` |
+| --- | --- | --- |
+| Integration source | bind-mounted working tree | **the published GitHub release** |
+| Frontend surface | panel registered by the integration | same, but installed from HACS |
+| Home Assistant config | prepopulated | pristine (`default_config` only) |
+| Speed | ~20 s | ~3–5 min, network-bound |
+| Runs on | every push | releases, weekly schedule, manual |
+
+## What all of it does in the browser
+
+1. `harness/global-setup.ts` onboards Home Assistant, seeds HACS's GitHub credential,
+   waits until HACS reports `loaded`, and adds the `dev/fake_plants` fixture entry
+   (moisture sensors so the installed card has data).
+2. `specs/install.spec.ts`, in order:
+   - asserts no **Watering Project** sidebar tab exists yet,
+   - opens HACS → top-right menu → *Custom repositories* → URL + type *Integration* → *Add*,
+   - searches the repo, opens it, clicks *Download* and confirms the version,
+   - restarts Home Assistant the way HACS tells users to (`homeassistant.restart`),
+   - *Settings → Devices & services → Add integration → Watering Project → Submit*,
+   - opens the sidebar tab and asserts the card renders the dry section with `Ficus`.
+
+If the release is broken — bad `manifest.json`, missing card bundle, unregistered
+panel — the last step fails. That is the point of the lane.
+
+## Requirements
+
+- Docker with ~2 GB free (image ≈ 1.4 GB)
+- Node 22+
+- A GitHub token for HACS: **classic PAT, no scopes** (public read is enough).
+  HACS 2.x only supports the OAuth *device* flow at setup, which needs a human on
+  github.com, so the harness writes HACS's config entry with the token instead:
+
+  ```sh
+  echo "HACS_TOKEN=$(gh auth token)" > .env.local   # gitignored
+  ```
+
+  HACS itself is the only thing pre-seeded. The Watering Project install is 100%
+  UI; nothing is copied into the container.
+- The lane installs the **published** release, so the repo needs a GitHub release
+  (this is how HACS resolves versions).
+
+## Run
+
+```sh
+cd tests/e2e-install
+npm ci
+npx playwright install chromium
+./reset.sh            # wipe .storage/custom_components from earlier runs
+docker compose up -d  # builds the HA + HACS image
+npx playwright test
+docker compose down
+```
+
+`reset.sh` matters locally: HACS records the download in `.storage`, and a second run
+would otherwise test an update instead of an install.
+
+## Why HACS and not the Marketplace
+
+Home Assistant 2026.11 replaced HACS with the native **Marketplace**, and HACS
+refuses to run there. This integration supports Home Assistant ≥ 2026.10, so the
+lane pins the 2026.10 image. `tests/test_repo_consistency.py` fails if the image
+drifts off that series. When the floor moves past 2026.11, delete this lane's HACS
+plumbing and drive *Settings → Marketplace → Add from link* instead; the spec shape
+(install → restart → add integration → assert tab) stays the same.
+
+## CI
+
+`.github/workflows/install.yml` runs this lane on `release: published`, on demand and
+weekly. It fails loudly when `HACS_TOKEN` is missing instead of silently passing an
+unauthenticated (rate-limited) HACS.

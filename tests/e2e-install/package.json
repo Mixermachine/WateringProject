@@ -1,0 +1,13 @@
+{
+  "name": "watering-project-e2e-install",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Installs Watering Project the way a user does: through HACS in a browser",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0"
+  }
+}

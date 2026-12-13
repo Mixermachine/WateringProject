@@ -1,0 +1,70 @@
+name: install
+
+# Proves a user can install the *published* release: HACS custom repository ->
+# download -> restart -> add integration, all driven through the browser.
+#
+# The integration under test is the GitHub release, not the working tree, so this
+# lane runs on releases (and on demand). HACS needs a GitHub token for its API
+# calls: the workflow's own `github.token` is enough for public repositories, and a
+# `HACS_TOKEN` secret (classic PAT, no scopes) overrides it when set.
+#
+# HACS itself cannot be authorized headlessly (device OAuth), so the harness seeds
+# HACS's credential; the Watering Project install is 100% UI.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"
+
+jobs:
+  install:
+    name: Install from HACS in a browser
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/e2e-install
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/e2e-install/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check the HACS token is configured
+        env:
+          HACS_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$HACS_TOKEN" ]; then
+            echo "::error::No GitHub token available; HACS cannot download anything without GitHub auth"
+            exit 1
+          fi
+      - name: Build the image (Home Assistant + HACS, never the integration)
+        run: docker compose build
+      - name: Start Home Assistant
+        run: docker compose up -d
+      - name: Install Watering Project through the HACS UI
+        env:
+          # A public-repository token is enough (GITHUB_TOKEN has read access to
+          # this repo and to public metadata).
+          HACS_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: npx playwright test
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+      - name: Home Assistant log
+        if: failure()
+        run: docker compose exec -T homeassistant tail -200 /config/home-assistant.log || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: install-report
+          path: |
+            tests/e2e-install/test-results
+            tests/e2e-install/config/home-assistant.log
+          retention-days: 7
+      - if: always()
+        run: docker compose down -v

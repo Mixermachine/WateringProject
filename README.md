@@ -662,6 +662,23 @@ property), and this jsdom build hands out a `localStorage` without its prototype
 Real DOM for interaction and layout, no Docker. Deferred to M4, where Playwright already
 downloads a browser image.
 
+### L4b — install lane (HACS in a browser) — implemented
+
+`tests/e2e-install` installs the **published release** into a pristine Home Assistant
+through the HACS UI: custom repository → download → restart → add integration → open
+the sidebar tab. No file copy, no mount of `custom_components/watering_project`, no
+Node on the Home Assistant side.
+
+The container image ships Home Assistant and HACS only (`docker/e2e-install.Dockerfile`);
+`HACS_TOKEN` (classic PAT, no scopes) seeds HACS's own credential because HACS 2.x can
+only be authorized with a browser device flow. Everything the lane is meant to prove
+happens in the browser. CI: `.github/workflows/install.yml` on releases, weekly and on
+demand; it fails when the secret is missing instead of silently running rate-limited.
+
+HACS is pinned to the 2026.10 series on purpose: Home Assistant 2026.11 replaces it
+with the native Marketplace and HACS refuses to start. A repo-consistency test fails
+if the image drifts off that series, so the lane cannot rot silently.
+
 ### L4 — end-to-end (Playwright against Docker HA) — implemented, 8 scenarios
 
 `cd tests/e2e && docker compose up -d && npx playwright test` — 8/8 green against

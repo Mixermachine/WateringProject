@@ -140,6 +140,61 @@ def test_e2e_ships_no_lovelace_configuration() -> None:
     assert not (ROOT / "tests" / "e2e" / "config" / "watering-dashboard.yaml").exists()
 
 
+INSTALL_LANE = ROOT / "tests" / "e2e-install"
+
+
+def test_install_lane_never_copies_the_integration() -> None:
+    """The install lane must install the plugin the way a user does.
+
+    A bind mount or COPY of `custom_components/watering_project` would make the
+    lane pass without ever exercising HACS, which is the whole point.
+    """
+    compose = (INSTALL_LANE / "docker-compose.yml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "docker" / "e2e-install.Dockerfile").read_text(encoding="utf-8")
+    entrypoint = (ROOT / "docker" / "e2e-install-entrypoint.sh").read_text(encoding="utf-8")
+
+    assert "custom_components/watering_project" not in compose
+    assert "custom_components/watering_project" not in dockerfile
+    assert "watering_project" not in entrypoint
+    # HACS is the installer; it is allowed to be preinstalled.
+    assert "custom_components/hacs" in dockerfile
+    assert "custom_components/hacs" in entrypoint
+
+
+def test_install_lane_installs_the_published_repository() -> None:
+    """The URL the lane types into HACS must be the repository we publish."""
+    spec = (INSTALL_LANE / "specs" / "install.spec.ts").read_text(encoding="utf-8")
+    state = (INSTALL_LANE / "harness" / "state.ts").read_text(encoding="utf-8")
+    documentation = _manifest()["documentation"]
+
+    match = re.search(r'https://github\.com/[^"\s]+', state)
+    assert match is not None, "install lane has no repository URL"
+    assert match.group(0).lower() in documentation.lower().replace("#readme", "")
+    assert "pluginUrl" in spec
+
+
+def test_install_lane_pins_the_supported_home_assistant_series() -> None:
+    """HACS is gone from 2026.11 on (native Marketplace), so the lane stays on 2026.10."""
+    dockerfile = (ROOT / "docker" / "e2e-install.Dockerfile").read_text(encoding="utf-8")
+    series = ".".join(MIN_HOMEASSISTANT_VERSION.split(".")[:2])
+
+    match = re.search(r"home-assistant:([0-9][^\s]*)", dockerfile)
+    assert match is not None
+    assert match.group(1).startswith(f"{series}."), (
+        "install lane image drifted off the supported series; HACS no longer works "
+        "from Home Assistant 2026.11 (native Marketplace replaced it)"
+    )
+
+
+def test_install_lane_requires_a_hacs_token() -> None:
+    """HACS cannot be authorized headlessly; the lane must fail loudly without it."""
+    workflow = (ROOT / ".github" / "workflows" / "install.yml").read_text(encoding="utf-8")
+
+    assert "HACS_TOKEN" in workflow
+    assert "No GitHub token available" in workflow
+    assert "release:" in workflow
+
+
 def test_e2e_notify_url_points_at_the_panel() -> None:
     harness = (ROOT / "tests" / "e2e" / "harness" / "state.ts").read_text(encoding="utf-8")
 

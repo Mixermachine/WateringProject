@@ -1,0 +1,12 @@
+# Pristine skeleton for the "install from scratch" e2e lane.
+#
+# Nothing pointing at Watering Project is configured here: the integration arrives
+# through the HACS UI (custom repository -> download -> restart -> add integration).
+# Only the test fixture that provides fake moisture sensors is mounted.
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components.hacs: debug
+    custom_components.watering_project: debug
