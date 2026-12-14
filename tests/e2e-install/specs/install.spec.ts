@@ -12,7 +12,7 @@
  * works. Run it after publishing a release.
  */
 
-import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import {
   callService,
@@ -62,12 +62,49 @@ async function addCustomRepository(frame: FrameLocator, page: Page): Promise<voi
   await expect(add).toBeEnabled({ timeout: 30_000 });
   await add.click();
   await page.screenshot({ path: "test-results/after-add-repository.png" });
+  await expect(dialog).toBeHidden({ timeout: 60_000 });
+}
+
+/**
+ * Playwright treats an element inside an `inert` subtree as not editable.
+ *
+ * HACS's dialog sometimes closes without releasing the `inert` it put on its own
+ * dashboard root (CI hit it with the store rendered fine but the search box
+ * unreachable: "element is inert" for 30 s), and a reload is the only way to clear
+ * it from the test side. The custom repository is saved server-side by then.
+ */
+async function waitUsable(locator: Locator, timeoutMs = 15_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const usable = await locator
+      .evaluate((element) => {
+        if (element.closest("[inert]") !== null) {
+          return false;
+        }
+        const box = element.getBoundingClientRect();
+        return box.width > 0 && box.height > 0;
+      })
+      .catch(() => false);
+    if (usable) {
+      return true;
+    }
+    await sleep(500);
+  }
+  return false;
 }
 
 async function downloadRepository(frame: FrameLocator, page: Page): Promise<void> {
   // The list is virtualised and grouped; typing narrows it to the custom repo that
   // was just registered.
-  await frame.locator('input[placeholder="Search"]').first().fill(repoName);
+  const search = frame.locator('input[placeholder="Search"]').first();
+  await search.waitFor({ state: "attached", timeout: 120_000 });
+  if (!(await waitUsable(search))) {
+    console.log("HACS left its dashboard inert after adding the repository; reloading");
+    await page.reload();
+    await page.locator("ha-sidebar").waitFor({ state: "visible", timeout: 120_000 });
+  }
+  await search.fill(repoName);
+  await expect(search).toHaveValue(repoName);
   await frame.getByRole("row").filter({ hasText: repoName }).first().click();
   await page.screenshot({ path: "test-results/repository-page.png" });
 
