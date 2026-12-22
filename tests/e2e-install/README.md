@@ -80,11 +80,11 @@ would otherwise test an update instead of an install.
 ## Why HACS and not the Marketplace
 
 Home Assistant 2026.11 replaced HACS with the native **Marketplace**, and HACS
-refuses to run there. This integration supports Home Assistant ≥ 2026.10, so the
-lane pins the 2026.10 image. `tests/test_repo_consistency.py` fails if the image
-drifts off that series. When the floor moves past 2026.11, delete this lane's HACS
-plumbing and drive *Settings → Marketplace → Add from link* instead; the spec shape
-(install → restart → add integration → assert tab) stays the same.
+refuses to run there. This integration supports Home Assistant ≥ 2026.10, so this
+lane pins the 2026.10 image, while the current series is covered by
+`tests/e2e-marketplace` (Home Assistant 2026.12.3, Marketplace, no HACS). A repo-consistency
+test fails if this image drifts off 2026.10. When the floor moves past 2026.11,
+delete this lane — the Marketplace lane already proves the current path.
 
 ## CI
 

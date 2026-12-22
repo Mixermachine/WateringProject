@@ -1,0 +1,12 @@
+# Pristine skeleton for the Marketplace install lane.
+#
+# Nothing pointing at Watering Project is configured here: the integration arrives
+# through the Marketplace UI (Add from link -> Install -> Add integration). Only the
+# test fixture that provides fake moisture sensors is mounted.
+default_config:
+
+logger:
+  default: warning
+  logs:
+    custom_components.marketplace: debug
+    custom_components.watering_project: debug

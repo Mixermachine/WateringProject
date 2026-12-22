@@ -1,15 +1,20 @@
 name: install
 
-# Proves a user can install the *published* release: HACS custom repository ->
-# download -> restart -> add integration, all driven through the browser.
+# Proves a user can install the *published* release through a browser, twice:
 #
-# The integration under test is the GitHub release, not the working tree, so this
-# lane runs on releases (and on demand). HACS needs a GitHub token for its API
-# calls: the workflow's own `github.token` is enough for public repositories, and a
-# `HACS_TOKEN` secret (classic PAT, no scopes) overrides it when set.
+#   install    — Home Assistant 2026.10 + HACS (custom repository -> download ->
+#                restart -> add integration), the floor of the supported range
+#   marketplace — Home Assistant 2026.12 + native Marketplace (Add from link ->
+#                Install -> Set up), current releases; HACS is gone from 2026.11
 #
-# HACS itself cannot be authorized headlessly (device OAuth), so the harness seeds
-# HACS's credential; the Watering Project install is 100% UI.
+# The integration under test is the GitHub release, not the working tree, so both
+# lanes run on releases, weekly and on demand. The installers need a GitHub token
+# for their API calls: the workflow's own `github.token` is enough for public
+# repositories, and a `HACS_TOKEN` secret (classic PAT, no scopes) overrides it.
+#
+# Neither installer can be authorized headlessly (both use a GitHub device OAuth
+# flow a human approves), so the harness seeds that credential before Home Assistant
+# boots; the Watering Project install itself is 100% UI in both lanes.
 
 on:
   release:
@@ -69,6 +74,56 @@ jobs:
           path: |
             tests/e2e-install/test-results
             tests/e2e-install/config/home-assistant.log
+          retention-days: 7
+      - if: always()
+        run: docker compose down -v
+
+  marketplace:
+    name: Install from the Marketplace in a browser (2026.12)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/e2e-marketplace
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/e2e-marketplace/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check the GitHub token is configured
+        env:
+          GITHUB_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::No GitHub token available; the Marketplace needs one for custom repositories"
+            exit 1
+          fi
+      - name: Seed the Marketplace's GitHub connection (before Home Assistant boots)
+        env:
+          GITHUB_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: node seed-marketplace.mjs
+      - name: Start Home Assistant
+        run: docker compose up -d
+      - name: Install Watering Project through the Marketplace UI
+        env:
+          GITHUB_TOKEN: ${{ secrets.HACS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: npx playwright test
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --no-color --tail 300
+      - name: Home Assistant log
+        if: failure()
+        run: docker compose exec -T homeassistant tail -200 /config/home-assistant.log || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: marketplace-install-report
+          path: |
+            tests/e2e-marketplace/test-results
+            tests/e2e-marketplace/config/home-assistant.log
           retention-days: 7
       - if: always()
         run: docker compose down -v

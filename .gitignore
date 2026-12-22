@@ -75,3 +75,24 @@ tests/e2e-install/.env.local
 # pi harness scratch (task logs, plans)
 .pi/
 tests/e2e-install/config/.cache/
+
+# Marketplace install lane (tests/e2e-marketplace): same runtime artifacts as above
+tests/e2e-marketplace/config/.storage/
+tests/e2e-marketplace/config/custom_components/
+tests/e2e-marketplace/config/home-assistant*.db*
+tests/e2e-marketplace/config/.cloud/
+tests/e2e-marketplace/config/.uuid
+tests/e2e-marketplace/config/.HA_VERSION
+tests/e2e-marketplace/config/.ha_run.lock
+tests/e2e-marketplace/config/deps/
+tests/e2e-marketplace/config/tts/
+tests/e2e-marketplace/config/blueprints/
+tests/e2e-marketplace/config/*.log*
+tests/e2e-marketplace/config/*.db*
+tests/e2e-marketplace/config/secrets.yaml
+tests/e2e-marketplace/config/.auth/
+tests/e2e-marketplace/config/.cache/
+tests/e2e-marketplace/.auth/
+tests/e2e-marketplace/test-results/
+tests/e2e-marketplace/node_modules/
+tests/e2e-marketplace/.env.local

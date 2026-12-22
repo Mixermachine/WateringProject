@@ -195,6 +195,67 @@ def test_install_lane_requires_a_hacs_token() -> None:
     assert "release:" in workflow
 
 
+MARKETPLACE_LANE = ROOT / "tests" / "e2e-marketplace"
+
+
+def test_marketplace_lane_never_copies_the_integration() -> None:
+    """The Marketplace lane must install the plugin the way a user does.
+
+    The image is plain Home Assistant (the Marketplace ships with core from 2026.11),
+    and only the fake-hardware fixture is mounted — the integration itself has to
+    come from the published release through the Marketplace UI.
+    """
+    compose = (MARKETPLACE_LANE / "docker-compose.yml").read_text(encoding="utf-8")
+    config = (MARKETPLACE_LANE / "config" / "configuration.yaml").read_text(encoding="utf-8")
+
+    assert "custom_components/watering_project" not in compose
+    assert "build:" not in compose
+    assert "ghcr.io/home-assistant/home-assistant:" in compose
+    # The lane's HA config must not point at the integration either (only its logger).
+    for line in config.splitlines():
+        if "watering_project" in line:
+            assert line.strip().startswith("custom_components.watering_project:")
+
+
+def test_marketplace_lane_adds_the_published_repository_by_url() -> None:
+    """The spec must add and install the repository through the Marketplace UI."""
+    spec = (MARKETPLACE_LANE / "specs" / "install.spec.ts").read_text(encoding="utf-8")
+    state = (MARKETPLACE_LANE / "harness" / "state.ts").read_text(encoding="utf-8")
+    documentation = _manifest()["documentation"]
+
+    match = re.search(r'https://github\.com/[^"\s]+', state)
+    assert match is not None
+    assert match.group(0).lower() in documentation.lower().replace("#readme", "")
+    assert "pluginUrl" in spec
+    assert "add from link" in spec.lower()
+
+
+def test_marketplace_lane_pins_a_marketplace_home_assistant_series() -> None:
+    """The Marketplace ships from 2026.11; the lane must not run the HACS-less floor."""
+    compose = (MARKETPLACE_LANE / "docker-compose.yml").read_text(encoding="utf-8")
+
+    match = re.search(r"home-assistant:(2026)\.(\d+)\.", compose)
+    assert match is not None
+    assert int(match.group(2)) >= 11, (
+        "the Marketplace lane must use a Home Assistant series that ships the "
+        "native Marketplace (2026.11 or newer)"
+    )
+
+
+def test_marketplace_lane_requires_a_github_token() -> None:
+    """Adding a custom repository needs a GitHub connection; fail loudly without it."""
+    workflow = (ROOT / ".github" / "workflows" / "install.yml").read_text(encoding="utf-8")
+    seed = (MARKETPLACE_LANE / "seed-marketplace.mjs").read_text(encoding="utf-8")
+
+    assert "marketplace:" in workflow
+    assert "seed-marketplace.mjs" in workflow
+    assert "No GitHub token available" in workflow
+    assert "tree" in workflow or "marketplace-install-report" in workflow
+    # The seed script must require the token instead of trying anonymously.
+    assert "process.exit(1)" in seed
+    assert "marketplace" in seed
+
+
 def test_e2e_notify_url_points_at_the_panel() -> None:
     harness = (ROOT / "tests" / "e2e" / "harness" / "state.ts").read_text(encoding="utf-8")
 

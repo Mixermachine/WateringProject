@@ -496,8 +496,35 @@ the maintainer view.
 No publishing required. Primary path is a Docker-mounted dev instance; the same folder works
 as a manual install on a real HA instance.
 
-**Repository:** <https://github.com/Mixermachine/WateringProject> (public, HACS custom
-integration; releases trigger the HACS action).
+**Repository:** <https://github.com/Mixermachine/WateringProject> (public; releases on
+GitHub). Install routes, newest Home Assistant first:
+
+### Marketplace (Home Assistant 2026.11+)
+
+HACS is gone from 2026.11 — the native **Marketplace** replaced it, and HACS refuses to
+start on 2026.11+. `hacs.json` (name + `homeassistant` floor) is what the Marketplace uses
+for its card and its version gate, so nothing else is needed:
+
+1. **Settings → Marketplace** (first open asks you to accept the community-content warning).
+2. **Add from link** → `https://github.com/Mixermachine/WateringProject` → *Add*. (Once the
+   repository is in the Marketplace catalog this step is unnecessary; the catalog is
+   curated separately.)
+3. Open **Watering Project** → **Install** → confirm the version.
+4. When it shows *installed*, click **Set up** (or *Settings → Devices & services → Add
+   integration → Watering Project*) → **Submit**.
+5. The sidebar tab appears on its own; no restart is needed on 2026.11+.
+
+Uninstall the same way: Marketplace → Watering Project → Menu → **Uninstall** → *Delete
+and uninstall* when it is still configured.
+
+### HACS (Home Assistant 2026.10 only)
+
+HACS 2.x refuses to run on 2026.11 and newer. On the 2026.10 series:
+
+1. HACS → top-right menu → **Custom repositories** →
+   `https://github.com/Mixermachine/WateringProject`, type **Integration** → *Add*.
+2. Open **Watering Project** → **Download** → confirm → **restart Home Assistant**.
+3. **Settings → Devices & services → Add integration → Watering Project → Submit**.
 
 ### Docker mount (primary dev / e2e path)
 
@@ -535,12 +562,15 @@ rendered as a mismatch row rather than a blank card.
 
 ### Distribution status
 
-- Ships **without** HACS, without a release workflow, without auto-update and without update
-  notifications.
-- Publishing scaffolding is kept but inactive: `hacs.json` and the manifest metadata above are
-  present so that publishing later is a repository-visibility change plus a tag, not a refactor.
-- HACS validation in CI is enabled when the repository becomes public; `hassfest` runs from
-  day one because it validates the manifest, strings and translations we rely on.
+- Public repository with GitHub releases (`v0.2.0`); `hacs.json` + manifest metadata are what
+  both installers read.
+- **Marketplace** (2026.11+): add from link, install, *Set up* — covered by
+  `tests/e2e-marketplace` on Home Assistant 2026.12.3.
+- **HACS** (2026.10): custom repository, download, restart, add — covered by
+  `tests/e2e-install` on 2026.10.2; HACS does not run on 2026.11+.
+- Manual copy of `custom_components/watering_project` still works on any supported series.
+- `hassfest` validates the manifest, strings and translations; the HACS action validates the
+  repo metadata for the 2026.10 lane.
 
 ---
 
@@ -666,6 +696,24 @@ property), and this jsdom build hands out a `localStorage` without its prototype
 
 Real DOM for interaction and layout, no Docker. Deferred to M4, where Playwright already
 downloads a browser image.
+
+### L4c — Marketplace install lane (Home Assistant 2026.11+) — implemented
+
+`tests/e2e-marketplace` installs the **published release** into a pristine Home Assistant
+2026.12.3 where HACS does not exist: accept the Marketplace's first-run warning → **Add from
+link** → open the repository → *Install* → confirm → *Set up* → the sidebar tab appears
+without a reload and the view is checked (layout, sections, rooms, no console errors) → the
+same tab and data for a **non-admin** user → *Uninstall* (*Delete and uninstall*) makes the
+tab disappear live → reinstalling brings tab and data back.
+
+Plain `ghcr.io/home-assistant/home-assistant:2026.12.3`, no build: the Marketplace is part of
+core. The Marketplace's GitHub connection is a device flow a human approves, so
+`seed-marketplace.mjs` pre-seeds the Marketplace config entry (`data.token`) before boot —
+the only pre-seeded thing. CI: the `marketplace` job in `.github/workflows/install.yml`.
+
+`hacs.json`'s `homeassistant` floor is what the Marketplace shows as "Requires Home Assistant
+2026.10.0 or newer"; the repo is added via *Add from link* because it is not in the
+Marketplace catalog.
 
 ### L4b — install lane (HACS in a browser) — implemented
 

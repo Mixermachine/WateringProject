@@ -1,0 +1,18 @@
+# Marketplace install e2e: a real Home Assistant 2026.12 with the native Marketplace.
+#
+# The image is plain Home Assistant — the Marketplace ships with it from 2026.11
+# (HACS is removed there). `dev/fake_plants` is mounted because it is the
+# fake-hardware fixture that provides moisture sensors — it is not the integration
+# under test and is added as its own config entry in the harness.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3
+    container_name: watering-project-e2e-marketplace
+    restart: unless-stopped
+    ports:
+      - "8125:8123"
+    environment:
+      TZ: UTC
+    volumes:
+      - ./config:/config
+      - ../../dev/fake_plants:/config/custom_components/fake_plants:ro

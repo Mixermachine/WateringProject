@@ -5,17 +5,43 @@ Plant moisture overview for Home Assistant. The integration decides everything
 
 ## 1. Install
 
-Copy the **whole** folder `custom_components/watering_project/` to
-`/config/custom_components/watering_project/` on your Home Assistant host. The
-folder name must be exactly `watering_project`.
+Pick the route that matches your Home Assistant version. None of them needs Node, npm
+or Python on the Home Assistant host: the card bundle is committed build output.
 
-No Node, no npm, no Python packages: the card bundle is committed build output.
+### Home Assistant 2026.11+ — Marketplace (native)
+
+HACS no longer runs on 2026.11 and newer; the built-in **Marketplace** replaced it.
+
+1. **Settings → Marketplace**. The first time, accept the community-content warning
+   ("I understand the risks and agree" → Continue) — nothing can be installed before that.
+2. Top-right **Add from link** → `https://github.com/Mixermachine/WateringProject` →
+   **Add** (the project is not in the Marketplace's curated catalog yet).
+3. Open **Watering Project** → **Install** → confirm. Wait for *Version v0.2.0 installed*.
+4. Click **Set up** (or *Settings → Devices & services → Add integration → Watering
+   Project*) and confirm the dialog. No restart is needed.
+
+The repository card shows *Requires Home Assistant 2026.10.0 or newer* — that floor
+comes from `hacs.json` in the release.
+
+### Home Assistant 2026.10 only — HACS
+
+1. HACS → top-right **⋮** → **Custom repositories** →
+   `https://github.com/Mixermachine/WateringProject`, type **Integration** → **Add**.
+2. Open **Watering Project** → **Download** → confirm the version.
+3. **Restart Home Assistant** (HACS asks for this).
+4. *Settings → Devices & services → Add integration → Watering Project → Submit*.
+
+### Manual (any supported version, no Marketplace, no HACS)
+
+Copy the **whole** folder `custom_components/watering_project/` to
+`/config/custom_components/watering_project/` on your Home Assistant host. The folder
+name must be exactly `watering_project`.
 
 ### Home Assistant OS / Supervised
 
 Build the zip once on your computer (`python scripts/package_integration.py` →
-`dist/watering_project.zip`, one top-level `watering_project/` folder), then pick
-one route:
+`dist/watering_project.zip`, one top-level `watering_project/` folder), then pick one
+route:
 
 - **Samba share** add-on (easiest): configure a user, open
   `\homeassistant\config\custom_components` in Explorer/Finder, drop the
@@ -74,10 +100,10 @@ Nothing to install here. The integration registers its own sidebar entry
 (`Watering Project`, sprout icon) when it is set up — no Lovelace resource, no
 dashboard, no YAML.
 
-- First visit: the tab is there immediately after adding the integration. If you
-  were already on the page, reload it once so Home Assistant picks up the new
-  panel.
-- Removing the integration removes the tab again.
+- The tab appears **without a reload**, also in a browser that was already open
+  before the integration was added: Home Assistant notifies the frontend when the
+  panel is registered.
+- Removing the integration removes the tab again (same live update).
 
 ### Want the card on a normal dashboard too?
 
@@ -121,8 +147,9 @@ automation:
 - **Battery shows 0 % for weeks** — expected for rechargeable sensors. The plant is
   moved to section 1 and a repair issue appears; it will not be reported as thirsty
   while the battery is suspect.
-- **Tab missing** — reload the browser once. The panel is registered when the
-  config entry is set up; a page loaded before that does not show it. If the entry
-  is unloaded/disabled, the tab stays but the card shows its `not_loaded` row.
+- **Tab missing** — the panel is registered when the config entry is set up, and an
+  open browser is told automatically; if it is missing, reload once and check that
+  the entry says *Loaded*. If the entry is unloaded/disabled, the tab stays but the
+  card shows its `not_loaded` row.
 - **Diagnostics** — Settings → Devices & services → Watering Project → ⋮ →
   Download diagnostics. Identifiers and labels are hashed.
