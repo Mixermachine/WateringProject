@@ -101,6 +101,11 @@ class WateringPlantEntity(Entity):
         return DeviceInfo(
             identifiers=self._device_identifiers,
             name=plant.label if plant is not None else None,
+            # Home Assistant keeps a device record per config entry for these
+            # entities, and that record starts without an area — which is why setup
+            # asks for one. Suggesting the room the sensor already sits in makes the
+            # "Name and assign" dialog (and the new device) come up with it.
+            suggested_area=plant.area_name if plant is not None else None,
         )
 
     async def async_added_to_hass(self) -> None:

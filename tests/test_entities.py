@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from custom_components.watering_project.const import DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from tests.helpers import (
     BATTERY_ATTRS,
@@ -30,6 +31,40 @@ async def test_dry_plant_entities(hass: HomeAssistant, enable_custom_integration
     device_id = plant["device_id"]
     assert device_id is not None
     assert dr.async_get(hass).async_get(device_id) is not None
+
+
+async def test_plant_entity_suggests_the_sensor_area(
+    hass: HomeAssistant, enable_custom_integrations
+) -> None:
+    """The per-entry plant device should carry the room the sensor already sits in.
+
+    Home Assistant creates a device record for this config entry from the entity's
+    device info, and it starts without an area — setup then asks for one. Suggesting
+    the plant's area is what prefills that step.
+    """
+    entry = add_entry(hass)
+    kitchen = ar.async_get(hass).async_create("Kitchen")
+    ficus = add_plant(hass, entry, "ficus", name="Ficus")
+    basil = add_plant(hass, entry, "basil", name="Basil")
+    dr.async_get(hass).async_update_device(ficus["device_id"], area_id=kitchen.id)
+
+    await setup_entry(hass, entry)
+
+    # Home Assistant 2026.10 names entity ids with the area in front once the
+    # device has one, so the plant's ids gain the room; the roomless plant keeps
+    # the plain <plant>_<suffix> form.
+    assert hass.states.get("sensor.kitchen_ficus_status") is not None
+    assert hass.states.get("binary_sensor.kitchen_ficus_needs_water") is not None
+    assert hass.states.get("sensor.basil_status") is not None
+
+    sensor_component = hass.data["entity_components"]["sensor"]
+    ficus_status = sensor_component.get_entity("sensor.kitchen_ficus_status")
+    basil_status = sensor_component.get_entity("sensor.basil_status")
+    assert ficus_status is not None
+    assert basil_status is not None
+
+    assert ficus_status.device_info["suggested_area"] == "Kitchen"
+    assert basil_status.device_info["suggested_area"] is None
 
 
 async def test_healthy_plant_entities(hass: HomeAssistant, enable_custom_integrations) -> None:

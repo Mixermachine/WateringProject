@@ -95,6 +95,7 @@ test("installs the published Watering Project release through the Marketplace", 
     await openSetup(page);
     await finishConfigFlow(page);
     await dismissDeviceDialog(page);
+    await expectPlantDevicesHaveArea();
   });
 
   await test.step("the sidebar tab appears on its own, without a reload", async () => {
@@ -362,4 +363,23 @@ async function dismissDeviceDialog(page: Page): Promise<void> {
     .locator("dialog-data-entry-flow")
     .waitFor({ state: "detached", timeout: 30_000 })
     .catch(() => undefined);
+}
+
+/**
+ * The plant devices must come up in the room their sensor already sits in.
+ *
+ * Home Assistant keeps a device record per config entry; it starts without an area
+ * unless the entity's device info suggests one, and that suggestion is what
+ * prefills the "Name and assign" dialog.
+ */
+async function expectPlantDevicesHaveArea(): Promise<void> {
+  const entries = await listEntries(token);
+  const entryId = entries.find((entry) => entry.domain === "watering_project")?.entry_id;
+  expect(entryId).toBeDefined();
+  const devices = await wsCommand<
+    Array<{ area_id: string | null; config_entries: string[] }>
+  >(token, "config/device_registry/list");
+  const ours = devices.filter((device) => device.config_entries.includes(entryId ?? ""));
+  expect(ours.length).toBeGreaterThan(0);
+  expect(ours.filter((device) => device.area_id !== null).length).toBeGreaterThan(0);
 }

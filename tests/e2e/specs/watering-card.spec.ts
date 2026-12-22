@@ -59,7 +59,7 @@ test("2. renders sections that match the needs_water entities", async ({ page })
   await expect(section(page, "healthy").locator(".count")).toHaveText("1");
   await expect(section(page, "suspect")).toHaveCount(0);
 
-  const ficus = await getState(token, "binary_sensor.ficus_needs_water");
+  const ficus = await getState(token, "binary_sensor.kitchen_ficus_needs_water");
   const cactus = await getState(token, "binary_sensor.cactus_needs_water");
   expect(ficus?.state).toBe("on");
   expect(cactus?.state).toBe("off");
@@ -75,7 +75,7 @@ test("3. section 1 appears only when a battery goes suspect", async ({ page }) =
     entity_id: "sensor.monstera_battery",
     days: 31,
   });
-  await waitForState(token, "sensor.monstera_status", (value) => value === "suspect_battery");
+  await waitForState(token, "sensor.kitchen_monstera_status", (value) => value === "suspect_battery");
 
   await page.reload();
   await expectCardReady(page);
@@ -94,7 +94,7 @@ test("4. hysteresis keeps 72 % dry and releases at 76 % live", async ({ page }) 
   await expect(section(page, "dry")).toContainText("Ficus");
 
   await setMoisture("sensor.ficus_moisture", "76");
-  await waitForState(token, "sensor.ficus_status", (value) => value === "healthy");
+  await waitForState(token, "sensor.kitchen_ficus_status", (value) => value === "healthy");
 
   // No reload: the websocket push must move the row.
   await expect(section(page, "healthy")).toContainText("Ficus");
@@ -176,7 +176,7 @@ test("8. notify.fake_phone fires once per drought", async ({ page }) => {
 
   // Second thirsty plant inside the repeat window: still one push.
   await setMoisture("sensor.orchid_moisture", "20");
-  await waitForState(token, "sensor.orchid_status", (value) => value === "dry");
+  await waitForState(token, "sensor.bedroom_orchid_status", (value) => value === "dry");
   await sleep(3_000);
 
   const after = await getState(token, "sensor.fake_notification_count");

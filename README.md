@@ -308,15 +308,22 @@ Numeric coercion is explicit: accept number or numeric string, reject `null`, `"
 ## Entities (Python)
 
 Attached to the **existing source device** when one exists (`DeviceInfo(identifiers=...)` from
-the device registry); the integration's config entry is added to that device's
+the device registry, plus `suggested_area` from the sensor's area so the per-entry device
+record comes up in the right room); the integration's config entry is added to that device's
 `config_entries`, which is a real co-ownership side effect, tested.
 
 | Entity | Type | Meaning |
 | --- | --- | --- |
-| `binary_sensor.<plant>_needs_water` | binary_sensor, `on` = needs water | Automation trigger. Icon `mdi:water-alert`. No `device_class` (HA's `moisture` class means leak-detected). `available = False` when status is `no_data` |
-| `sensor.<plant>_status` | sensor, `device_class: enum`, `entity_category: diagnostic` | `suspect_battery` / `no_data` / `dry` / `healthy` |
+| `binary_sensor.<plant>_needs_water` (or `<area>_<plant>_needs_water`) | binary_sensor, `on` = needs water | Automation trigger. Icon `mdi:water-alert`. No `device_class` (HA's `moisture` class means leak-detected). `available = False` when status is `no_data` |
+| `sensor.<plant>_status` (or `<area>_<plant>_status`) | sensor, `device_class: enum`, `entity_category: diagnostic` | `suspect_battery` / `no_data` / `dry` / `healthy` |
 | `sensor.plants_needing_water` | sensor, count | Aggregate |
 | `binary_sensor.plants_need_water` | binary_sensor | Aggregate `on/off` trigger |
+
+The `<area>_` prefix is Home Assistant's own naming (2026.10+): a device that has an area
+gets entity ids that start with the area name. The plant device suggests the room its sensor
+already sits in (`DeviceInfo(suggested_area=...)`), so a sensor in *Kitchen* yields
+`binary_sensor.kitchen_ficus_needs_water`; a sensor without an area keeps the plain
+`binary_sensor.ficus_needs_water`.
 
 Naming and identity:
 - With a device: `has_entity_name = True` + `translation_key`, so the **friendly name**
@@ -332,7 +339,8 @@ Naming and identity:
   `has_entity_name = True` and the device is named *Watering Project*, their entity ids are
   prefixed: `sensor.watering_project_plants_needing_water`,
   `binary_sensor.watering_project_plants_need_water`. Per-plant entities use the source
-  device name instead (`binary_sensor.ficus_needs_water`, `sensor.ficus_status`) — these are
+  device name (and, since HA 2026.10, the area in front when the device has one):
+  `binary_sensor.ficus_needs_water` / `binary_sensor.kitchen_ficus_needs_water` — these are
   the ids automations should reference.
 - v1 is single-instance (`async_abort` on a second entry), and every `unique_id` and the
   store filename are still keyed by `entry_id`.

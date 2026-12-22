@@ -109,7 +109,7 @@ dashboard, no YAML.
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.0` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.2.1` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.
@@ -120,6 +120,11 @@ Everything the card shows is also a real entity:
 
 - `binary_sensor.<plant>_needs_water` — `on` when that plant is too dry
 - `sensor.<plant>_status` — `dry`, `healthy`, `no_data`, `suspect_battery`
+
+Home Assistant 2026.10+ puts the room in front of the entity id when the plant's device has
+an area: a sensor in *Kitchen* becomes `binary_sensor.kitchen_ficus_needs_water` and
+`sensor.kitchen_ficus_status`. The plant device suggests the area its sensor already sits in,
+so the *Name and assign* dialog after setup comes up with that room prefilled.
 - `binary_sensor.watering_project_plants_need_water` — any plant thirsty
 - `sensor.watering_project_plants_needing_water` — count
 

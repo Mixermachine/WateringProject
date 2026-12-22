@@ -14,7 +14,7 @@ MIN_HOMEASSISTANT_VERSION: Final = "2026.10.0"
 
 #: Mirrors ``manifest.json`` (enforced by ``tests/test_repo_consistency.py``).
 #: Used only for frontend cache busting of the card/panel bundle.
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.2.1"
 
 # --- Schema / storage -------------------------------------------------------
 
