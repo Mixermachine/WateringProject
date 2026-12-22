@@ -45,7 +45,7 @@ async def test_plant_entity_suggests_the_sensor_area(
     entry = add_entry(hass)
     kitchen = ar.async_get(hass).async_create("Kitchen")
     ficus = add_plant(hass, entry, "ficus", name="Ficus")
-    basil = add_plant(hass, entry, "basil", name="Basil")
+    add_plant(hass, entry, "basil", name="Basil")
     dr.async_get(hass).async_update_device(ficus["device_id"], area_id=kitchen.id)
 
     await setup_entry(hass, entry)
