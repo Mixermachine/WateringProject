@@ -345,9 +345,16 @@ async function waitForRepositoryListed(): Promise<void> {
 /** Drive the zero-field config flow: Submit (step) and Finish (success) clicks. */
 async function finishConfigFlow(page: Page): Promise<void> {
   const button = (name: RegExp) => page.getByRole("button", { name }).first();
+  const assignDialog = page.getByRole("dialog", { name: "Name and assign" });
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const entries = await listEntries(token);
     if (entries.some((entry) => entry.domain === "watering_project")) {
+      break;
+    }
+    // The "Name and assign" step has its own Finish button. Leave it alone: the
+    // caller asserts the prefilled areas and then closes it. Clicking it here
+    // closes the dialog before that assertion can see it.
+    if (await assignDialog.isVisible().catch(() => false)) {
       break;
     }
     for (const name of [/^submit$/i, /^finish$/i, /^create entry$/i]) {
@@ -359,10 +366,17 @@ async function finishConfigFlow(page: Page): Promise<void> {
     await sleep(1_500);
   }
 
-  const created = (await listEntries(token)).find(
-    (entry) => entry.domain === "watering_project",
-  );
-  expect(created?.state).toBe("loaded");
+  // The entry can lag behind the dialog; wait for it to be listed and loaded.
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const created = (await listEntries(token)).find(
+      (entry) => entry.domain === "watering_project",
+    );
+    if (created?.state === "loaded") {
+      return;
+    }
+    await sleep(1_000);
+  }
+  throw new Error("the Watering Project entry never reached state loaded");
 }
 
 /**

@@ -315,9 +315,15 @@ async function addIntegrationThroughUi(page: Page): Promise<void> {
   await page.screenshot({ path: "test-results/after-add-integration.png" });
 
   const button = (name: RegExp) => page.getByRole("button", { name }).first();
+  const assignDialog = page.getByRole("dialog", { name: "Name and assign" });
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const entries = await listEntries(token);
     if (entries.some((entry) => entry.domain === "watering_project")) {
+      break;
+    }
+    // The "Name and assign" step has its own Finish button; clicking it here would
+    // close the dialog before dismissDeviceDialog can see it.
+    if (await assignDialog.isVisible().catch(() => false)) {
       break;
     }
     for (const name of [/^submit$/i, /^finish$/i, /^create entry$/i]) {
@@ -329,9 +335,16 @@ async function addIntegrationThroughUi(page: Page): Promise<void> {
     await sleep(1_500);
   }
 
-  const created = (await listEntries(token)).find(
+  // The entry can lag behind the dialog; wait for it to be listed and loaded.
+  let created = (await listEntries(token)).find(
     (entry) => entry.domain === "watering_project",
   );
+  for (let attempt = 0; attempt < 40 && created?.state !== "loaded"; attempt += 1) {
+    await sleep(1_000);
+    created = (await listEntries(token)).find(
+      (entry) => entry.domain === "watering_project",
+    );
+  }
   expect(created?.state).toBe("loaded");
   await dismissDeviceDialog(page);
   await expectPlantDevicesHaveArea();
