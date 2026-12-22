@@ -1,6 +1,6 @@
 {
   "name": "watering-project-card",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Lovelace card for the Watering Project Home Assistant integration",

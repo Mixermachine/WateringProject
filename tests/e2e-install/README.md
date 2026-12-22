@@ -30,7 +30,8 @@ What makes this lane different from `tests/e2e`:
    - *Settings → Devices & services → Add integration → Watering Project → Submit*,
    - requires the sidebar tab to appear **without a reload**, opens it and checks the
      view is actually laid out: our panel element inside Home Assistant's panel
-     wrapper, a rendered card with non-zero size, the dry section with `Ficus`, the
+     wrapper, a top bar with a back button in the top-left corner and the title,
+     a rendered card with non-zero size, the dry section with `Ficus`, the
      room headings, `Cactus` only in the well-watered section, and no console or
      page errors on that route,
    - repeats the tab + data check as a **non-admin** user (separate browser context,

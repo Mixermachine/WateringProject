@@ -201,6 +201,18 @@ test("installs the published Watering Project release through the HACS UI", asyn
     await expect(page.locator("ha-panel-custom")).toHaveCount(1);
     await expect(page.locator("watering-project-panel")).toHaveCount(1);
 
+    // Same top bar as Home Assistant's own screens: a back button in the top-left
+    // corner and the page title.
+    const panel = page.locator("watering-project-panel");
+    const back = panel.locator("button.back");
+    await expect(back).toBeVisible();
+    await expect(back).toHaveAttribute("aria-label", "Back");
+    await expect(panel.locator(".title")).toHaveText("Watering Project");
+    const panelBox = await panel.boundingBox();
+    const backBox = await back.boundingBox();
+    expect(backBox!.x - panelBox!.x).toBeLessThan(64);
+    expect(backBox!.y - panelBox!.y).toBeLessThan(64);
+
     const card = page.locator("watering-project-card");
     await expect(card).toBeVisible({ timeout: 120_000 });
     await expect(card.locator("ha-card")).toHaveCount(1);

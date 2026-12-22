@@ -32,10 +32,11 @@ What makes this lane different from `tests/e2e`:
      default catalog, so this is how it enters the list),
    - searches the repository, opens its page (which must say *Requires Home Assistant
      2026.10.0 or newer*), clicks *Install* and confirms the dialog,
-   - waits for "Version v0.2.0 installed", then clicks *Set up* and drives the
+   - waits for the "Version v… installed" banner, then clicks *Set up* and drives the
      zero-field config flow,
    - requires the sidebar tab to appear **without a reload**, opens it and checks the
-     view is laid out: `ha-panel-custom` + `watering-project-panel`, a card with
+     view is laid out: `ha-panel-custom` + `watering-project-panel`, a top bar with
+     a back button in the top-left corner and the title, a card with
      non-zero size, the dry section with `Ficus`, room headings, `Cactus` only under
      well watered, and no console or page errors on that route,
    - repeats the tab + data check as a **non-admin** user (separate browser context,

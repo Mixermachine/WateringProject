@@ -14,6 +14,7 @@ from pathlib import Path
 from custom_components.watering_project.const import (
     DOMAIN,
     MIN_HOMEASSISTANT_VERSION,
+    PANEL_TITLE,
     SCHEMA_VERSION,
     VERSION,
 )
@@ -102,6 +103,24 @@ def test_committed_bundle_exists_and_is_a_module() -> None:
     assert "watering-project-panel" in text
     assert "watering-project-card" in text
     assert "customElements.define" in text
+
+
+def test_panel_title_matches_the_registered_panel() -> None:
+    """The top bar's title must read exactly what the sidebar entry is called."""
+    panel = (ROOT / "frontend" / "src" / "panel.ts").read_text(encoding="utf-8")
+    match = re.search(r'export const PANEL_TITLE = "([^"]+)";', panel)
+
+    assert match is not None
+    assert match.group(1) == PANEL_TITLE
+
+
+def test_committed_bundle_carries_the_panel_chrome() -> None:
+    """The bundle the panel loads must ship the back button next to the card."""
+    bundle = INTEGRATION / "www" / "watering-project-card.js"
+    text = bundle.read_text(encoding="utf-8")
+
+    assert '"Back"' in text
+    assert PANEL_TITLE in text
 
 
 def test_package_script_ships_the_runtime_files() -> None:

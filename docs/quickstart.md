@@ -103,13 +103,16 @@ dashboard, no YAML.
 - The tab appears **without a reload**, also in a browser that was already open
   before the integration was added: Home Assistant notifies the frontend when the
   panel is registered.
+- The tab has the same top bar as Home Assistant's other screens: a back button in
+  the top-left corner (returns to the previous page) and the title *Watering
+  Project*.
 - Removing the integration removes the tab again (same live update).
 
 ### Want the card on a normal dashboard too?
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.1` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.2.2` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.

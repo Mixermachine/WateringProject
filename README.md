@@ -410,8 +410,15 @@ reload is needed (the same event is fired again when the tab is removed).
 ```text
 sidebar: Watering Project (mdi:sprout)
   └── <watering-project-panel>        # integration panel, module_url = the card bundle
+        ├── top bar: back button + "Watering Project"   # same chrome as HA subpages
         └── <watering-project-card>   # presentation only, subscribes over websocket
 ```
+
+The panel draws the top bar itself with plain HTML and the theme's `--header-height` /
+`--app-header-*` variables. Home Assistant's own `hass-subpage` element is not defined in
+a custom panel's context (it ships in a lazily loaded chunk), so using it renders nothing.
+The back button sits top-left and calls `history.back()`, matching HA's own subpage headers.
+The card alone — added to a dashboard by hand — has no top bar.
 
 The module also defines `<watering-project-card>` and registers it in the card picker via
 `window.customCards.push({type, name, description})`, so power users can still drop the card
@@ -727,8 +734,8 @@ Marketplace catalog.
 
 `tests/e2e-install` installs the **published release** into a pristine Home Assistant
 through the HACS UI: custom repository → download → restart → add integration → the
-sidebar tab appears **without a reload** → the view is checked (layout, sections,
-rooms, no console errors) → the same tab and data for a **non-admin** user → deleting
+sidebar tab appears **without a reload** → the view is checked (top bar with back
+button and title, layout, sections, rooms, no console errors) → the same tab and data for a **non-admin** user → deleting
 the integration makes the tab disappear live → reinstalling brings tab and data back. No file copy, no mount of `custom_components/watering_project`, no
 Node on the Home Assistant side.
 
@@ -742,9 +749,9 @@ HACS is pinned to the 2026.10 series on purpose: Home Assistant 2026.11 replaces
 with the native Marketplace and HACS refuses to start. A repo-consistency test fails
 if the image drifts off that series, so the lane cannot rot silently.
 
-### L4 — end-to-end (Playwright against Docker HA) — implemented, 8 scenarios
+### L4 — end-to-end (Playwright against Docker HA) — implemented, 9 scenarios
 
-`cd tests/e2e && docker compose up -d && npx playwright test` — 8/8 green against
+`cd tests/e2e && docker compose up -d && npx playwright test` — 9/9 green against
 `ghcr.io/home-assistant/home-assistant:2026.10.2`.
 
 Harness (`harness/api.ts`): onboarding automation (`/api/onboarding/users` → `core_config` →
@@ -773,6 +780,8 @@ Readiness probing uses `/auth/providers`, never `/api/*`: unauthenticated `/api/
 
 Scenarios:
 1. Sidebar tab exists, panel mounts the card, overview stays clean, no console errors.
+1b. The panel carries the top bar other screens have: back button top-left, title, and
+   clicking back returns to the previous page.
 2. Four sections correct; `needs_water` entities match section 2.
 3. Section 1 hidden with no suspect sensors; appears with the pre-seeded 31-day `zero_since`.
 4. Plant `dry` → `healthy` live, hysteresis respected (`72 %` keeps it dry, `76 %` releases).

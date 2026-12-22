@@ -6,6 +6,7 @@ import {
   excludeCactus,
   expectCardReady,
   openDashboard,
+  openDashboardWithoutReloadWait,
   resetBaseline,
   setMoisture,
   state,
@@ -49,6 +50,31 @@ test("1. mounts on its own sidebar tab, not on the main page", async ({ page }) 
   await expect(page.locator("watering-project-card")).toHaveCount(0);
 
   expect(errors).toEqual([]);
+});
+
+test("1b. panel carries the same top bar as other screens", async ({ page }) => {
+  // Enter the panel from another page so history has somewhere to go back to.
+  await openDashboardWithoutReloadWait(page);
+  await page.goto("/lovelace/0");
+  await page.locator("ha-sidebar").getByRole("link", { name: "Watering Project" }).click();
+  await expectCardReady(page);
+
+  const panel = page.locator("watering-project-panel");
+  const back = panel.locator("button.back");
+  await expect(back).toBeVisible();
+  await expect(back).toHaveAttribute("aria-label", "Back");
+  await expect(panel.locator(".title")).toHaveText("Watering Project");
+
+  // Top-left corner of the panel, like Home Assistant's own subpage headers.
+  const panelBox = await panel.boundingBox();
+  const backBox = await back.boundingBox();
+  expect(backBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  expect(backBox!.x - panelBox!.x).toBeLessThan(64);
+  expect(backBox!.y - panelBox!.y).toBeLessThan(64);
+
+  await back.click();
+  await expect(page).toHaveURL(/\/lovelace\/0$/);
 });
 
 test("2. renders sections that match the needs_water entities", async ({ page }) => {
