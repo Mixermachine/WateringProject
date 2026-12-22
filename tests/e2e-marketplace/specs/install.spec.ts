@@ -81,9 +81,12 @@ test("installs the published Watering Project release through the Marketplace", 
     await expect(page).toHaveURL(/\/marketplace\/repository\/\d+$/);
     repositoryUrl = page.url();
 
-    // The catalog entry must advertise our floor, read from hacs.json.
-    await expect(page.getByText(/requires home assistant/i)).toBeVisible();
-    await expect(page.getByText(/requires home assistant/i)).toContainText("2026.10");
+    // The catalog entry must advertise our floor, read from hacs.json. Anchor the
+    // pattern: the repository page also renders the README (render_readme), and the
+    // README itself mentions the phrase in a sentence, which is a second match.
+    const requirement = page.getByText(/^requires home assistant/i);
+    await expect(requirement).toBeVisible();
+    await expect(requirement).toContainText("2026.10");
   });
 
   await test.step("install the release", async () => {
@@ -94,6 +97,12 @@ test("installs the published Watering Project release through the Marketplace", 
   await test.step("set the integration up through the flow", async () => {
     await openSetup(page);
     await finishConfigFlow(page);
+
+    // The suggested area is what makes this dialog useful: the rooms the sensors
+    // already sit in come up prefilled instead of an empty picker.
+    const dialog = page.locator("dialog-data-entry-flow");
+    await expect(dialog).toContainText("Kitchen", { timeout: 60_000 });
+
     await dismissDeviceDialog(page);
     await expectPlantDevicesHaveArea();
   });
@@ -355,9 +364,11 @@ async function finishConfigFlow(page: Page): Promise<void> {
  * is gone.
  */
 async function dismissDeviceDialog(page: Page): Promise<void> {
-  const skip = page.getByRole("button", { name: /skip and finish/i });
-  if (await skip.isVisible().catch(() => false)) {
-    await skip.click();
+  // The button reads "Skip and finish" while no area is assigned and plain
+  // "Finish" once the suggested areas are prefilled, so accept both.
+  const finish = page.getByRole("button", { name: /^(skip and finish|finish)$/i });
+  if (await finish.isVisible().catch(() => false)) {
+    await finish.click();
   }
   await page
     .locator("dialog-data-entry-flow")

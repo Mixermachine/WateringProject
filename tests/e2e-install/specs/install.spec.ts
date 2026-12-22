@@ -46,14 +46,35 @@ async function addCustomRepository(frame: FrameLocator, page: Page): Promise<voi
   // The page-level menu is the unlabeled icon button in the top-right corner; every
   // repository row has its own labeled "Overflow menu" button, which is why the
   // selectors below never use that name.
-  await frame.locator("ha-icon-button").first().click();
-  await frame.getByText("Custom repositories").click();
+  //
+  // The menu is a dropdown that can swallow a click that lands while the store is
+  // still rendering (CI hit it once: the click "succeeded", no dialog ever opened,
+  // and the wait for the URL field timed out). Open it, wait for the item to be
+  // visible, and retry the whole sequence if the dialog does not show up.
+  const dialog = frame.locator("ha-dialog");
+  const urlField = dialog.getByRole("textbox").first();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (await urlField.isVisible().catch(() => false)) {
+      break;
+    }
+    if (attempt > 0) {
+      await page.reload();
+      await frame
+        .getByRole("button", { name: "Overflow menu" })
+        .first()
+        .waitFor({ timeout: 120_000 });
+    }
+    await frame.locator("ha-icon-button").first().click();
+    const item = frame.getByText("Custom repositories");
+    if (await item.isVisible({ timeout: 15_000 }).catch(() => false)) {
+      await item.click();
+    }
+    await urlField.waitFor({ timeout: 15_000 }).catch(() => undefined);
+  }
 
   // The dialog is an <ha-dialog> whose content is an <ha-form> (Repository URL +
   // Type). Scope every locator to the dialog: the page behind it has its own
   // search box and its own "Group by Status" combobox.
-  const dialog = frame.locator("ha-dialog");
-  const urlField = dialog.getByRole("textbox").first();
   await urlField.waitFor({ timeout: 60_000 });
   await urlField.fill(pluginUrl);
 
@@ -325,9 +346,11 @@ async function addIntegrationThroughUi(page: Page): Promise<void> {
  * install has to wait for it to detach.
  */
 async function dismissDeviceDialog(page: Page): Promise<void> {
-  const skip = page.getByRole("button", { name: /skip and finish/i });
-  if (await skip.isVisible().catch(() => false)) {
-    await skip.click();
+  // The button reads "Skip and finish" while no area is assigned and plain
+  // "Finish" once the suggested areas are prefilled, so accept both.
+  const finish = page.getByRole("button", { name: /^(skip and finish|finish)$/i });
+  if (await finish.isVisible().catch(() => false)) {
+    await finish.click();
   }
   await page
     .locator("dialog-data-entry-flow")
