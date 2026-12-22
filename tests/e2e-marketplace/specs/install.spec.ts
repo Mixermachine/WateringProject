@@ -24,6 +24,7 @@ import {
   loginAs,
   sleep,
   waitForHomeAssistant,
+  waitForHomeAssistantRunning,
   wsCommand,
 } from "../harness/api";
 import { browserInit, openHome, pluginUrl, token } from "../harness/state";
@@ -261,6 +262,7 @@ async function waitForRestart(): Promise<void> {
   }
   await sleep(3_000);
   await waitForHomeAssistant(900_000);
+  await waitForHomeAssistantRunning(token);
 }
 
 /**

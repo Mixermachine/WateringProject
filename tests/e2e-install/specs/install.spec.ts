@@ -21,6 +21,7 @@ import {
   loginAs,
   sleep,
   waitForHomeAssistant,
+  waitForHomeAssistantRunning,
 } from "../harness/api";
 import { browserInit, openHome, pluginUrl, token } from "../harness/state";
 
@@ -141,6 +142,8 @@ test("installs the published Watering Project release through the HACS UI", asyn
     await callService(token, "homeassistant", "restart");
     await sleep(8_000);
     await waitForHomeAssistant(900_000);
+    // Reachable is not loaded: the picker below is empty until integrations are back.
+    await waitForHomeAssistantRunning(token);
   });
 
   await test.step("add the integration through the UI", async () => {
@@ -278,21 +281,15 @@ async function addIntegrationThroughUi(page: Page): Promise<void> {
   await page.goto("/config/integrations/dashboard");
   await page.getByRole("button", { name: /add integration/i }).click();
 
-  // The picker's list is fetched when the dialog opens; text typed before the list
-  // arrives leaves it filtered to nothing (seen in a scheduled CI run). Re-typing
-  // re-applies the filter, so retry until the entry shows up.
-  const search = page.getByPlaceholder(/search integrations/i);
+  // Type into the dialog's own search field. The dashboard behind the dialog has a
+  // "Search integrations" box of its own; typing there leaves the dialog's
+  // virtualized brand list unfiltered, and an unfiltered list only renders its
+  // visible rows, so Watering Project is never in the DOM to click.
+  const dialog = page.locator("ha-dialog");
+  const search = dialog.getByPlaceholder(/search for a brand name/i);
   await search.waitFor({ timeout: 120_000 });
-  const tile = page.getByRole("button", { name: "Watering Project" }).first();
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await search.fill("Watering Project");
-    if (await tile.isVisible().catch(() => false)) {
-      break;
-    }
-    await sleep(1_000);
-  }
   await search.fill("Watering Project");
-  await tile.click();
+  await dialog.getByRole("button", { name: "Watering Project" }).first().click();
   await page.screenshot({ path: "test-results/after-add-integration.png" });
 
   const button = (name: RegExp) => page.getByRole("button", { name }).first();

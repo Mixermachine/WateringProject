@@ -83,6 +83,33 @@ export async function waitForHomeAssistant(timeoutMs = 600_000): Promise<void> {
   throw new Error("Home Assistant did not become reachable");
 }
 
+/**
+ * Wait until Home Assistant reports RUNNING, not merely reachable.
+ *
+ * `/auth/providers` answers early in boot, while integrations (and the list the
+ * "Add integration" picker shows) are still being loaded. Right after a restart that
+ * left the picker empty.
+ */
+export async function waitForHomeAssistantRunning(
+  token: string,
+  timeoutMs = 600_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const response = await fetch(`${BASE_URL}/api/config`, {
+      headers: { authorization: `Bearer ${token}` },
+    }).catch(() => null);
+    if (response?.ok) {
+      const body = (await response.json()) as { state?: string };
+      if (body.state === "RUNNING") {
+        return;
+      }
+    }
+    await sleep(2_000);
+  }
+  throw new Error("Home Assistant did not reach RUNNING");
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
