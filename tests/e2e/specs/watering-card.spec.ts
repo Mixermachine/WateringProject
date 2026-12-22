@@ -74,7 +74,8 @@ test("1b. panel carries the same top bar as other screens", async ({ page }) => 
   expect(backBox!.y - panelBox!.y).toBeLessThan(64);
 
   await back.click();
-  await expect(page).toHaveURL(/\/lovelace\/0$/);
+  // Home Assistant normalises the dashboard URL to /home/overview.
+  await expect(page).toHaveURL(/\/home(\/overview)?$/);
 });
 
 test("2. renders sections that match the needs_water entities", async ({ page }) => {
