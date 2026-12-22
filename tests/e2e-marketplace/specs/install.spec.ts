@@ -99,9 +99,16 @@ test("installs the published Watering Project release through the Marketplace", 
     await finishConfigFlow(page);
 
     // The suggested area is what makes this dialog useful: the rooms the sensors
-    // already sit in come up prefilled instead of an empty picker.
-    const dialog = page.locator("dialog-data-entry-flow");
-    await expect(dialog).toContainText("Kitchen", { timeout: 60_000 });
+    // already sit in come up prefilled instead of an empty picker. Match through
+    // the dialog's shadow root (text locators pierce it; toContainText on the host
+    // element does not, and the host can be an empty leftover wrapper).
+    await expect(page.getByRole("dialog", { name: "Name and assign" })).toBeVisible({
+      timeout: 60_000,
+    });
+    // Query from the page, not from the dialog: the dialog's content is slotted
+    // into ha-dialog's shadow root, so it is not a DOM descendant of the dialog
+    // element and a scoped role query finds nothing.
+    await expect(page.getByRole("button", { name: /^area kitchen$/i }).first()).toBeVisible();
 
     await dismissDeviceDialog(page);
     await expectPlantDevicesHaveArea();
