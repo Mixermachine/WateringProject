@@ -277,8 +277,22 @@ test("installs the published Watering Project release through the HACS UI", asyn
 async function addIntegrationThroughUi(page: Page): Promise<void> {
   await page.goto("/config/integrations/dashboard");
   await page.getByRole("button", { name: /add integration/i }).click();
-  await page.getByPlaceholder(/search integrations/i).fill("Watering Project");
-  await page.getByRole("button", { name: "Watering Project" }).first().click();
+
+  // The picker's list is fetched when the dialog opens; text typed before the list
+  // arrives leaves it filtered to nothing (seen in a scheduled CI run). Re-typing
+  // re-applies the filter, so retry until the entry shows up.
+  const search = page.getByPlaceholder(/search integrations/i);
+  await search.waitFor({ timeout: 120_000 });
+  const tile = page.getByRole("button", { name: "Watering Project" }).first();
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await search.fill("Watering Project");
+    if (await tile.isVisible().catch(() => false)) {
+      break;
+    }
+    await sleep(1_000);
+  }
+  await search.fill("Watering Project");
+  await tile.click();
   await page.screenshot({ path: "test-results/after-add-integration.png" });
 
   const button = (name: RegExp) => page.getByRole("button", { name }).first();

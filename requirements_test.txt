@@ -6,3 +6,8 @@ pytest-homeassistant-custom-component==0.13.373
 # The integration registers a `panel_custom` sidebar entry, so `frontend` must be
 # able to set up in the test image. The HA wheel does not ship `hass_frontend`.
 home-assistant-frontend==20260930.4
+# `pytest-homeassistant-custom-component` patches `habluetooth.util.recover_adapter`,
+# which habluetooth 8+ removed. home-assistant-bluetooth 2.0.0 only says `>=4.0`, so a
+# fresh install otherwise resolves to the latest habluetooth and the whole suite errors
+# at collection. Pin the version the 2026.10 harness expects.
+habluetooth==7.1.2
