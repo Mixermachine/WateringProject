@@ -36,6 +36,7 @@ async def async_get_config_entry_diagnostics(
     for plant_id, plant in sorted(coordinator.plants.items()):
         verdict = coordinator.verdict(plant_id)
         fact = runtime.battery.facts(plant.battery_entity_id)
+        watered = runtime.watering.last_watered(plant_id)
         plants.append(
             {
                 "plant_id": _redact(plant_id),
@@ -47,6 +48,7 @@ async def async_get_config_entry_diagnostics(
                 "status": verdict.status if verdict else None,
                 "zero_days": verdict.zero_days if verdict else None,
                 "battery_never_reported": fact.never_reported if fact else None,
+                "last_watered": watered.isoformat() if watered else None,
             }
         )
 
@@ -67,6 +69,7 @@ async def async_get_config_entry_diagnostics(
             "payload_version": coordinator.payload_version,
         },
         "battery_records": len(runtime.battery.records),
+        "watering_records": len(runtime.watering.records),
         "last_notified": (
             runtime.coordinator.notifications.last_notified.isoformat()
             if runtime.coordinator.notifications.last_notified

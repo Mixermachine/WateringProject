@@ -60,6 +60,7 @@ from .notifications import NotificationManager
 from .payload import build_payload
 from .store import WateringStore
 from .verdicts import VerdictHistory
+from .watering import WateringTracker
 
 _LOGGER: Final = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ class WateringRuntime:
     store: WateringStore
     battery: BatteryTracker
     history: VerdictHistory
+    watering: WateringTracker
     coordinator: WateringCoordinator
 
 
@@ -119,6 +121,7 @@ class WateringCoordinator:
         store: WateringStore,
         battery: BatteryTracker,
         history: VerdictHistory,
+        watering: WateringTracker,
     ) -> None:
         """Initialise the coordinator (nothing is scheduled yet)."""
         self.hass = hass
@@ -126,6 +129,7 @@ class WateringCoordinator:
         self.store = store
         self.battery = battery
         self.history = history
+        self.watering = watering
 
         self.plants: dict[str, PlantRecord] = {}
         self.excluded: tuple[ExcludedRecord, ...] = ()
@@ -306,6 +310,16 @@ class WateringCoordinator:
             state = self.hass.states.get(plant.moisture_entity_id)
             values[plant.moisture_entity_id] = state.state if state is not None else None
 
+        # Watering is inferred from the readings of *this* evaluation before the
+        # verdicts are built, so the payload carries the refreshed timestamp.
+        moisture_readings = {
+            plant.plant_id: values[plant.moisture_entity_id] for plant in result.plants
+        }
+        if self.watering.apply_observations(
+            moisture_readings, now, (plant.plant_id for plant in result.plants)
+        ):
+            self.store.async_schedule_save()
+
         previous = self.history.statuses()
         verdicts = classify(
             result.plants,
@@ -429,6 +443,7 @@ class WateringCoordinator:
                     verdict.needs_water if verdict else None,
                     verdict.zero_days if verdict else None,
                     verdict.battery_value if verdict else None,
+                    self.watering.last_watered(plant_id),
                 )
             )
         parts.append(tuple((item.device_id, item.reason) for item in self.excluded))
@@ -485,6 +500,9 @@ class WateringCoordinator:
             self.verdicts,
             self.excluded,
             facts,
+            last_watered={
+                plant_id: self.watering.last_watered(plant_id) for plant_id in self.plants
+            },
             entity_allowed=entity_allowed,
         )
 

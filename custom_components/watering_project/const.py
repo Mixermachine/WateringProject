@@ -14,11 +14,11 @@ MIN_HOMEASSISTANT_VERSION: Final = "2026.10.0"
 
 #: Mirrors ``manifest.json`` (enforced by ``tests/test_repo_consistency.py``).
 #: Used only for frontend cache busting of the card/panel bundle.
-VERSION: Final = "0.2.3"
+VERSION: Final = "0.2.4"
 
 # --- Schema / storage -------------------------------------------------------
 
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 STORAGE_VERSION: Final = 1
 STORAGE_SAVE_DELAY: Final = 5  # seconds, debounced writes
 
@@ -31,6 +31,16 @@ DEFAULT_NOTIFY_REPEAT_HOURS: Final = 24
 #: A plant that is already dry must recover to ``threshold + DRY_HYSTERESIS``
 #: before it counts as watered again. Fixed by design, not an option.
 DRY_HYSTERESIS: Final = 5
+
+#: A moisture rise of at least this many percentage points between two observed
+#: readings is treated as watering. Fixed by design: soil does not get wetter on
+#: its own, and sensor noise stays far below this.
+MOISTURE_RISE_FOR_WATERING: Final = 10.0
+
+#: The two readings of a watering rise must be at most this far apart. A jump
+#: after a longer gap (integration offline, sensor dead, then first report)
+#: cannot be timed to a moment, so it is not recorded as "watered now".
+WATERING_RISE_WINDOW: Final = timedelta(hours=2)
 
 MIN_MOISTURE_THRESHOLD: Final = 1
 MAX_MOISTURE_THRESHOLD: Final = 100

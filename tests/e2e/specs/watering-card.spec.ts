@@ -221,6 +221,30 @@ test("8. notify.fake_phone fires once per drought", async ({ page }) => {
   await resetBaseline();
 });
 
+test("9. a rapid moisture rise is recorded as last watered", async ({ page }) => {
+  await openDashboard(page);
+
+  const plant = card(page).locator(".plant", { hasText: "Ficus" }).first();
+  await plant.locator(".plant-row").click();
+  await expect(plant.locator(".details")).toBeVisible();
+  const watered = plant.locator('dt:text-is("Last watered") + dd time');
+  await expect(watered).toBeVisible();
+  const before = await watered.getAttribute("datetime");
+
+  // Dry the plant down, then water it: a quick rise well above 10 points.
+  await setMoisture("sensor.ficus_moisture", "20");
+  await waitForState(token, "sensor.kitchen_ficus_status", (value) => value === "dry");
+  await setMoisture("sensor.ficus_moisture", "75");
+  await waitForState(token, "sensor.kitchen_ficus_status", (value) => value === "healthy");
+
+  // The payload push carried the new timestamp; the row was never reloaded.
+  await expect.poll(async () => watered.getAttribute("datetime")).not.toBe(before);
+  const after = await watered.getAttribute("datetime");
+  expect(after).toBeTruthy();
+  expect(Date.now() - new Date(after ?? "").getTime()).toBeLessThan(120_000);
+  await expect(watered).not.toHaveText("unknown");
+});
+
 async function plantId(page: Page, label: string): Promise<string> {
   const id = await card(page)
     .locator(".plant", { hasText: label })

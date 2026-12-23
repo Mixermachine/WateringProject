@@ -102,6 +102,12 @@ BATTERY: dict[str, BatteryFact] = {
 
 PREVIOUS: dict[str, str] = {"dev_orchid": "dry"}
 
+#: Watering is inferred from a moisture rise; one plant carries a timestamp so
+#: the card's expanded row is exercised with both states.
+LAST_WATERED: dict[str, datetime] = {
+    "dev_monstera": NOW - timedelta(days=2),
+}
+
 EXCLUDED = (
     {
         "device_id": "dev_leak",
@@ -137,6 +143,11 @@ def build_payload() -> dict[str, Any]:
                 "needs_water": verdict.needs_water,
                 "moisture": verdict.moisture,
                 "zero_days": verdict.zero_days,
+                "last_watered": (
+                    LAST_WATERED[plant.plant_id].isoformat()
+                    if plant.plant_id in LAST_WATERED
+                    else None
+                ),
                 "battery": {
                     "last_value": battery.last_value if battery else None,
                     "last_seen": (
@@ -212,13 +223,17 @@ def test_golden_payload_boundaries() -> None:
     payload = build_payload()
     plants = {plant["label"]: plant for plant in payload["plants"]}
 
+    # Never watered yet (the card prints "unknown").
+    assert plants["Ficus"]["last_watered"] is None
+
     # Below the threshold, battery fine.
     assert plants["Ficus"]["status"] == "dry"
     assert plants["Ficus"]["needs_water"] is True
     assert plants["Ficus"]["moisture"] == 42.0
     assert plants["Ficus"]["zero_days"] is None
 
-    # Flat battery for 31 days wins over dry: documented limitation, never thirsty.
+    # Watered two days ago; suspect wins over dry, never thirsty.
+    assert plants["Monstera"]["last_watered"] == (NOW - timedelta(days=2)).isoformat()
     assert plants["Monstera"]["status"] == "suspect_battery"
     assert plants["Monstera"]["needs_water"] is False
     assert plants["Monstera"]["zero_days"] == 31
@@ -269,6 +284,7 @@ def test_golden_plant_contract_has_exactly_the_expected_fields() -> None:
         "needs_water",
         "moisture",
         "zero_days",
+        "last_watered",
         "battery",
     }
     assert set(plant["battery"]) == {"last_value", "last_seen", "never_reported"}

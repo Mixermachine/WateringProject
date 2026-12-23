@@ -10,7 +10,7 @@ from custom_components.watering_project.store import WateringStore
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
-from tests.helpers import add_entry, add_plant, setup_entry
+from tests.helpers import MOISTURE_ATTRS, add_entry, add_plant, setup_entry
 
 START = dt_util.parse_datetime("2026-01-15T12:00:00+00:00")
 assert START is not None
@@ -183,6 +183,62 @@ async def test_unload_cancels_triggers(hass: HomeAssistant, enable_custom_integr
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1))
     await hass.async_block_till_done()
     assert coordinator.evaluation_count == before
+
+
+async def test_rapid_rise_records_last_watered_in_the_payload(
+    hass: HomeAssistant, enable_custom_integrations, freezer
+) -> None:
+    freezer.move_to(START)
+    entry = add_entry(hass)
+    plant = add_plant(hass, entry, "ficus", moisture="20")
+    await setup_entry(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+
+    # The first evaluation only establishes the baseline reading.
+    assert coordinator.snapshot()["plants"][0]["last_watered"] is None
+
+    watered_at = START + timedelta(minutes=15)
+    freezer.move_to(watered_at)
+    hass.states.async_set(plant["moisture"], "75", MOISTURE_ATTRS)
+    await coordinator.async_evaluate()
+
+    assert coordinator.snapshot()["plants"][0]["last_watered"] == watered_at.isoformat()
+    assert coordinator.snapshot()["plants"][0]["status"] == "healthy"
+
+
+async def test_status_entity_and_payload_agree_on_the_watered_timestamp(
+    hass: HomeAssistant, enable_custom_integrations, freezer
+) -> None:
+    """A watering event is inferred once and is also a payload-worthy change."""
+    freezer.move_to(START)
+    entry = add_entry(hass)
+    plant = add_plant(hass, entry, "ficus", moisture="20")
+    await setup_entry(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+    version = coordinator.payload_version
+
+    freezer.move_to(START + timedelta(minutes=10))
+    hass.states.async_set(plant["moisture"], "90", MOISTURE_ATTRS)
+    await coordinator.async_evaluate()
+
+    assert coordinator.watering.last_watered(next(iter(coordinator.plants))) is not None
+    assert coordinator.payload_version > version
+
+
+async def test_small_rise_does_not_record_watering(
+    hass: HomeAssistant, enable_custom_integrations, freezer
+) -> None:
+    freezer.move_to(START)
+    entry = add_entry(hass)
+    plant = add_plant(hass, entry, "ficus", moisture="20")
+    await setup_entry(hass, entry)
+    coordinator = entry.runtime_data.coordinator
+
+    freezer.move_to(START + timedelta(minutes=10))
+    hass.states.async_set(plant["moisture"], "25", MOISTURE_ATTRS)
+    await coordinator.async_evaluate()
+
+    assert coordinator.snapshot()["plants"][0]["last_watered"] is None
 
 
 async def test_payload_version_increments_only_on_change(

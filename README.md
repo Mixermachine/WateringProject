@@ -121,7 +121,7 @@ Payload:
 
 ```ts
 {
-  schema_version: 1,
+  schema_version: 2,
   config: {
     moisture_default: 70,
     battery_suspect_days: 30,
@@ -142,6 +142,7 @@ Payload:
     needs_water: true,
     moisture: 42.0 | null,
     zero_days: 31 | null,             // integer days, display only
+    last_watered: "2026-01-13T12:00:00+00:00" | null,  // inferred from a moisture rise
     battery: {
       last_value: 0 | null,
       last_seen: "2025-01-01T09:00:00+00:00" | null,
@@ -165,7 +166,7 @@ Payload:
 
 **Hashed field set** (payload pushed only when this changes):
 `plant_id, label, area_id, status, needs_water, threshold, battery.never_reported, summary,
-excluded, config, schema_version, int(zero_days)`.
+excluded, config, schema_version, int(zero_days), last_watered`.
 Explicitly **not hashed**: `moisture` (changes on every Zigbee report), `battery.last_seen`,
 `battery.last_value`, and the fractional part of `zero_days`. `int(zero_days)` gives at most
 one push per day per suspect plant. `moisture` is excluded from the internal verdict-change
@@ -219,6 +220,32 @@ as `reason: "permission"`.
 
 **Known limitation (design-invariant):** an entity with no state object carries no
 `device_class`, so it cannot be discovered. Invisible, not "no_data".
+
+---
+
+## Last-watered tracking (Python)
+
+`watering.py`, persisted in the store's `watering` section. No sensor reports "watered", so
+it is inferred: two consecutive readings of the same plant are a watering when the reading
+rose by at least `MOISTURE_RISE_FOR_WATERING` (10 percentage points) and the two readings are
+at most `WATERING_RISE_WINDOW` (2 hours) apart. Both are fixed constants, not options.
+
+- Per-plant record: `last_watered`, `last_moisture`, `last_observed`.
+- `last_observed` is refreshed on every numeric reading, so the window is measured between
+  *readings*, not between value changes: a sensor that reports 20 % for hours was watered in
+  the last report interval, not hours ago.
+- Unknown (`unavailable`, non-numeric) is not a reading: it leaves the baseline and the clock
+  alone — otherwise a sensor dropping off the network would erase the jump it reports when it
+  comes back.
+- A jump after a longer gap (integration offline for hours) is ignored: the moment it happened
+  cannot be placed, so no timestamp is invented. The new value still becomes the baseline.
+- A second watering moves the timestamp. Records of plants that disappeared are pruned, like
+  verdict history.
+
+Known limitations: a gradual rise (many small steps below the threshold) is not detected, and
+a re-inserted sensor dropped into already-wet soil looks the same as watering — both are
+upward jumps. The timestamp is the observation time of the jump, not the moment the can was
+poured.
 
 ---
 
@@ -441,8 +468,10 @@ Four sections, driven purely by server `status`:
   cut-off the battery clock uses, so a 0 % sensor shows it from day one, folded or not). A
   plant without a battery sensor is not "unknown" — it has none, and gets no badge.
 - Expanded row: temperature, battery %, absolute **last reported** timestamp
-  (`last_reported`, falling back to `last_updated`; never `last_changed`), area, `zero_days`
-  when suspect. Absolute timestamps only — relative text would need a render tick.
+  (`last_reported`, falling back to `last_updated`; never `last_changed`), absolute **last
+  watered** timestamp (inferred, see *Last-watered tracking*), area, `zero_days` when suspect.
+  Absolute timestamps only — relative text would need a render tick. The `time` element
+  carries the raw ISO value in `datetime`, the visible text is locale-formatted or `unknown`.
 - Excluded footer: collapsed row listing `excluded[]` with reasons.
 - Display values come from `hass.states` for the payload's entity ids; membership comes from
   the payload.
@@ -612,8 +641,8 @@ reloads the entry.
 ## Diagnostics
 
 `diagnostics.py` dumps: entry options, `schema_version`, plant and excluded counts, per-plant
-`status`/`zero_days`/`never_reported`, tracker record count, `last_notified`, and repair-issue
-state. Redacted: entity ids, device ids, labels, area names, `notify_service`, `notify_url`
+`status`/`zero_days`/`never_reported`/`last_watered`, battery and watering record counts,
+`last_notified`, and repair-issue state. Redacted: entity ids, device ids, labels, area names, `notify_service`, `notify_url`
 replaced with stable hashes or `***`, so a diagnostic download does not leak the home layout.
 
 ---
@@ -750,9 +779,9 @@ HACS is pinned to the 2026.10 series on purpose: Home Assistant 2026.11 replaces
 with the native Marketplace and HACS refuses to start. A repo-consistency test fails
 if the image drifts off that series, so the lane cannot rot silently.
 
-### L4 — end-to-end (Playwright against Docker HA) — implemented, 9 scenarios
+### L4 — end-to-end (Playwright against Docker HA) — implemented, 10 scenarios
 
-`cd tests/e2e && docker compose up -d && npx playwright test` — 9/9 green against
+`cd tests/e2e && docker compose up -d && npx playwright test` — 10/10 green against
 `ghcr.io/home-assistant/home-assistant:2026.10.2`.
 
 Harness (`harness/api.ts`): onboarding automation (`/api/onboarding/users` → `core_config` →
@@ -792,6 +821,8 @@ Scenarios:
 8. With `notify.fake_phone` configured, drying a plant calls the service once,
    `sensor.fake_last_notification` matches section 2, and a second dry plant inside the window
    produces no second call.
+9. Drying a plant down and watering it back up records a fresh `last_watered`, pushed live to
+   the expanded row's `Last watered` line without a reload.
 
 ### L5 — acceptance (manual, real hardware)
 
@@ -807,7 +838,7 @@ restart with a plant at `0%` keeps `zero_days`; 10-minute soak.
   **card** job: `npm ci`, `tsc --noEmit`, `vitest run`, then `vite build` and
   `git diff --exit-code custom_components/watering_project/www` so a stale committed bundle
   fails the build.
-- `e2e.yml` → `npm ci`, Playwright chromium, `docker compose up -d`, 8 scenarios; container
+- `e2e.yml` → `npm ci`, Playwright chromium, `docker compose up -d`, 10 scenarios; container
   logs and `test-results/` are uploaded on failure and the stack is torn down with `-v`.
 - `hassfest.yml` → manifest, strings and translations. HACS validation is enabled once the
   repository becomes public.
@@ -842,12 +873,12 @@ npx playwright test
 
 Lint/format: `ruff check` + `ruff format` (Python), `eslint` + `prettier` (TS), pre-commit.
 
-Status: 151 Python tests, 36 Vitest tests and 8 Playwright scenarios green on
+Status: 192 Python tests, 51 Vitest tests and 10 Playwright scenarios green on
 HA 2026.10.2 / Python 3.14 (classification,
 discovery, battery tracker, verdict history, evaluation pipeline, entities, config/options
 flow, version gate, notification matrix, websocket subscription, diagnostics, static card
-serving, fake-hardware round trip, golden fixture), 36 Vitest tests for the card
-(`cd frontend && npm test`) and 8 Playwright scenarios against a real container
+serving, fake-hardware round trip, golden fixture), 51 Vitest tests for the card
+(`cd frontend && npm test`) and 10 Playwright scenarios against a real container
 (`cd tests/e2e && docker compose up -d && npx playwright test`).
 
 ---
@@ -865,6 +896,7 @@ custom_components/watering_project/
   classification.py      # pure verdict function
   battery.py             # battery observation tracker
   verdicts.py            # persisted previous statuses (hysteresis across restart)
+  watering.py            # last-watered tracker (inferred from a moisture rise)
   store.py               # one versioned Store document per entry
   entity.py
   binary_sensor.py       # needs_water per plant, plants_need_water aggregate
@@ -886,7 +918,7 @@ frontend/
   package.json, package-lock.json, vite.config.ts, tsconfig.json
 tests/
   conftest.py, test_classification.py, test_discovery.py, test_battery.py,
-  test_verdicts.py, test_evaluate.py, test_entities.py, test_config_flow.py,
+  test_verdicts.py, test_watering.py, test_evaluate.py, test_entities.py, test_config_flow.py,
   test_notifications.py, test_websocket.py, test_diagnostics.py, test_init.py,
   test_golden.py
 docker/test.Dockerfile   # Linux test image (authoritative harness)
@@ -896,7 +928,7 @@ tests/e2e/
   README.md, docker-compose.yml, playwright.config.ts, package.json, tsconfig.json
   config/{configuration.yaml,ui-lovelace.yaml}   # runtime state gitignored
   harness/{api,state,global-setup}.ts
-  specs/watering-card.spec.ts                    # 8 scenarios
+  specs/watering-card.spec.ts                    # 10 scenarios
 dev/fake_plants/         # dev-only fake hardware, own config entry
   __init__.py            # devices/areas/entities + set_* services
   config_flow.py         # single-instance UI flow
@@ -958,7 +990,7 @@ step titles.
 3. **M3 — show**: card (sections, ordering, badges, collapse, states), Vitest + browser mode.
    Card and Vitest done (36 tests); browser mode moved next to Playwright in M4.
 4. **M4 — prove**: `dev/fake_plants` + notify stub (done, exercised in-process by
-   `tests/test_fake_hardware.py`), docker compose + Playwright (done, 8/8 scenarios)
+   `tests/test_fake_hardware.py`), docker compose + Playwright (done, 10/10 scenarios)
    harness, pre-seeded storage fixture, all 8 Playwright scenarios.
 5. **M5 — package**: `hacs.json`, strings/translations, four CI workflows
    (`tests`, `e2e`, `hassfest`, `hacs`), README install + upgrade instructions.

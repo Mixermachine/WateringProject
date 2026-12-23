@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CARD_TYPE, WateringProjectCard } from "../src/watering-project-card";
-import type {
-  CardConfig,
-  HassEntityState,
-  HomeAssistantLike,
-  PlantRecord,
-  WateringPayload,
+import {
+  EXPECTED_SCHEMA,
+  type CardConfig,
+  type HassEntityState,
+  type HomeAssistantLike,
+  type PlantRecord,
+  type WateringPayload,
 } from "../src/types";
 import golden from "./fixtures/plants.golden.json";
 
@@ -27,7 +28,7 @@ function payload(plants: PlantRecord[], overrides: Partial<WateringPayload> = {}
     needs_water: plants.some((item) => item.needs_water),
   };
   return {
-    schema_version: 1,
+    schema_version: EXPECTED_SCHEMA,
     config: {
       moisture_default: 70,
       battery_suspect_days: 30,
@@ -56,6 +57,7 @@ function makePlant(overrides: Partial<PlantRecord> = {}): PlantRecord {
     needs_water: overrides.needs_water ?? overrides.status === "dry",
     moisture: overrides.moisture ?? 40,
     zero_days: overrides.zero_days ?? null,
+    last_watered: overrides.last_watered ?? null,
     battery: overrides.battery ?? { last_value: null, last_seen: null, never_reported: true },
   };
 }
@@ -341,6 +343,39 @@ describe("render", () => {
     expect(
       query(element, ".plant-row")?.getAttribute("aria-expanded"),
     ).toBe("true");
+  });
+
+  it("shows when the plant was last watered in the expanded row", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "A",
+      last_watered: "2026-01-14T08:30:00+00:00",
+    });
+    const { element, card } = await mount(payload([plant]));
+
+    query<HTMLButtonElement>(element, ".plant-row")?.click();
+    await card.updateComplete;
+
+    const terms = queryAll(element, ".details dt").map((node) => node.textContent);
+    const values = queryAll(element, ".details dd").map((node) => node.textContent?.trim());
+    const watered = terms.indexOf("Last watered");
+    expect(watered).toBeGreaterThanOrEqual(0);
+    expect(values[watered]).toContain("2026");
+    expect(values[watered]).not.toContain("unknown");
+  });
+
+  it("prints unknown when the plant has never been watered", async () => {
+    const plant = makePlant({ plant_id: "a", label: "A", last_watered: null });
+    const { element, card } = await mount(payload([plant]));
+
+    query<HTMLButtonElement>(element, ".plant-row")?.click();
+    await card.updateComplete;
+
+    const terms = queryAll(element, ".details dt").map((node) => node.textContent);
+    const values = queryAll(element, ".details dd").map((node) => node.textContent?.trim());
+    const watered = terms.indexOf("Last watered");
+    expect(watered).toBeGreaterThanOrEqual(0);
+    expect(values[watered]).toBe("unknown");
   });
 
   it("shows the flat-battery age for a suspect plant", async () => {

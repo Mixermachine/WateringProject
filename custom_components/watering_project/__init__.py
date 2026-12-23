@@ -33,6 +33,7 @@ from .const import (
 from .evaluate import WateringCoordinator, WateringRuntime
 from .store import WateringStore
 from .verdicts import VerdictHistory
+from .watering import WateringTracker
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -138,12 +139,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     battery = BatteryTracker(store)
     history = VerdictHistory(store)
-    coordinator = WateringCoordinator(hass, entry, store, battery, history)
+    watering = WateringTracker(store)
+    coordinator = WateringCoordinator(hass, entry, store, battery, history, watering)
 
     entry.runtime_data = WateringRuntime(
         store=store,
         battery=battery,
         history=history,
+        watering=watering,
         coordinator=coordinator,
     )
 

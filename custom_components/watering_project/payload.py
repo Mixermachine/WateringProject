@@ -10,6 +10,7 @@ cascading ``undefined``s.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -64,6 +65,7 @@ def build_plant(
     plant: PlantRecord,
     verdict: Verdict,
     fact: BatteryFact | None,
+    last_watered: datetime | None = None,
 ) -> dict[str, Any]:
     """One plant record as the card consumes it."""
     return {
@@ -79,6 +81,7 @@ def build_plant(
         "needs_water": verdict.needs_water,
         "moisture": verdict.moisture,
         "zero_days": verdict.zero_days,
+        "last_watered": last_watered.isoformat() if last_watered is not None else None,
         "battery": _battery_block(fact),
     }
 
@@ -118,6 +121,7 @@ def build_payload(
     excluded: Iterable[ExcludedRecord],
     facts: Mapping[str, BatteryFact],
     *,
+    last_watered: Mapping[str, datetime | None] | None = None,
     entity_allowed: Any | None = None,
 ) -> dict[str, Any]:
     """Build the full payload, optionally filtered per connection user.
@@ -148,6 +152,7 @@ def build_payload(
                 plant,
                 verdict,
                 facts.get(plant.battery_entity_id) if plant.battery_entity_id else None,
+                last_watered.get(plant.plant_id) if last_watered is not None else None,
             )
         )
 
@@ -188,6 +193,7 @@ def payload_signature(payload: Mapping[str, Any]) -> tuple[Any, ...]:
             plant["threshold"],
             plant["battery"]["never_reported"],
             plant["zero_days"],
+            plant["last_watered"],
         )
         for plant in payload["plants"]
     )

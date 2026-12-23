@@ -94,6 +94,10 @@ Open the integration's **Configure** dialog:
 Hysteresis is fixed: a plant that is already dry only counts as watered again at
 `moisture_default + 5`.
 
+The card infers when a plant was last watered from a rapid rise in moisture
+(10 points or more between two readings at most 2 hours apart) and shows it as
+*Last watered* in the expanded row. Nothing to configure.
+
 ## 4. Open the sidebar tab
 
 Nothing to install here. The integration registers its own sidebar entry
@@ -112,7 +116,7 @@ dashboard, no YAML.
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.3` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.2.4` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.

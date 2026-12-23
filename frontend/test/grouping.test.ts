@@ -28,6 +28,7 @@ function plant(overrides: Partial<PlantRecord> = {}): PlantRecord {
     needs_water: overrides.needs_water ?? false,
     moisture: overrides.moisture ?? null,
     zero_days: overrides.zero_days ?? null,
+    last_watered: overrides.last_watered ?? null,
     battery: overrides.battery ?? { last_value: null, last_seen: null, never_reported: true },
   };
 }

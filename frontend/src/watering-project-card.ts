@@ -490,6 +490,12 @@ export class WateringProjectCard extends LitElement {
                       states[plant.moisture_entity_id]?.last_updated,
                   )}
                 </dd>
+                <dt>Last watered</dt>
+                <dd>
+                  <time datetime=${plant.last_watered ?? nothing}
+                    >${formatTimestamp(plant.last_watered)}</time
+                  >
+                </dd>
                 ${plant.zero_days !== null
                   ? html`<dt>Battery flat for</dt>
                       <dd>${plant.zero_days} ${plant.zero_days === 1 ? "day" : "days"}</dd>`

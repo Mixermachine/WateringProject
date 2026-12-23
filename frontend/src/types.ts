@@ -7,7 +7,7 @@
  * cascading `undefined`s.
  */
 
-export const EXPECTED_SCHEMA = 1;
+export const EXPECTED_SCHEMA = 2;
 
 export type PlantStatus = "suspect_battery" | "no_data" | "dry" | "healthy";
 
@@ -30,6 +30,8 @@ export interface PlantRecord {
   needs_water: boolean;
   moisture: number | null;
   zero_days: number | null;
+  /** ISO timestamp inferred from the last rapid moisture rise, or null. */
+  last_watered: string | null;
   battery: BatteryInfo;
 }
 

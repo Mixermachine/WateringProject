@@ -1,6 +1,6 @@
 """Persistence for the Watering Project integration.
 
-One versioned Home Assistant ``Store`` document per config entry, holding three
+One versioned Home Assistant ``Store`` document per config entry, holding four
 independent sections:
 
 ``battery``
@@ -14,6 +14,10 @@ independent sections:
 
 ``notify``
     notification state (``last_notified``), written ahead of dispatch.
+
+``watering``
+    per-plant last-watered record and the last observed reading, so the
+    inferred watering time survives restarts (see :mod:`watering`).
 
 Writes are debounced (>= ``STORAGE_SAVE_DELAY`` seconds) because battery
 reports trickle in continuously. Notification state bypasses the debounce via
@@ -40,11 +44,13 @@ _LOGGER: Final = logging.getLogger(__name__)
 SECTION_BATTERY: Final = "battery"
 SECTION_VERDICTS: Final = "verdicts"
 SECTION_NOTIFY: Final = "notify"
+SECTION_WATERING: Final = "watering"
 
 SECTIONS: Final[tuple[str, ...]] = (
     SECTION_BATTERY,
     SECTION_VERDICTS,
     SECTION_NOTIFY,
+    SECTION_WATERING,
 )
 
 
