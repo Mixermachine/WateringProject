@@ -119,6 +119,51 @@ async def test_sidebar_panel_is_registered_and_removed(
     unsub()
 
 
+async def test_panel_url_follows_the_installed_files_after_an_update(
+    hass: HomeAssistant, enable_custom_integrations, monkeypatch: pytest.MonkeyPatch, caplog
+) -> None:
+    """Files updated, Home Assistant not restarted yet.
+
+    The running module is old, the bundle on disk is new. The panel URL must
+    cache-bust against the bundle that will be served (the on-disk manifest), and
+    the log must say that a restart is pending.
+    """
+    import custom_components.watering_project as integration
+    from custom_components.watering_project.const import PANEL_URL_PATH, VERSION
+    from homeassistant.components import frontend
+
+    monkeypatch.setattr(integration, "installed_version", lambda: "9.9.9")
+
+    entry = add_entry(hass)
+    add_plant(hass, entry, "ficus")
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    panel = hass.data[frontend.DATA_PANELS][PANEL_URL_PATH]
+    assert panel.config["_panel_custom"]["module_url"] == (
+        "/watering_project/watering-project-card.js?v=9.9.9"
+    )
+    assert any(
+        "9.9.9" in record.getMessage() and VERSION in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_installed_version_reads_the_manifest_and_tolerates_junk(tmp_path) -> None:
+    from custom_components.watering_project import installed_version
+    from custom_components.watering_project.const import VERSION
+
+    good = tmp_path / "manifest.json"
+    good.write_text('{"version": "1.2.3"}', encoding="utf-8")
+    assert installed_version(good) == "1.2.3"
+
+    for name, text in (("missing.json", None), ("junk.json", "not json"), ("empty.json", "{}")):
+        path = tmp_path / name
+        if text is not None:
+            path.write_text(text, encoding="utf-8")
+        assert installed_version(path) == VERSION
+
+
 def test_yaml_configuration_is_refused(caplog: pytest.LogCaptureFixture) -> None:
     """The integration is config-entry only; a YAML block must be dropped loudly."""
     from custom_components.watering_project import CONFIG_SCHEMA

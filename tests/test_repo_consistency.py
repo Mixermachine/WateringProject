@@ -88,9 +88,15 @@ def test_translation_keys_the_code_depends_on_exist() -> None:
 def test_schema_version_has_a_card_counterpart() -> None:
     card = (ROOT / "frontend" / "src" / "types.ts").read_text(encoding="utf-8")
     match = re.search(r"export const EXPECTED_SCHEMA = (\d+);", card)
+    oldest = re.search(r"export const MIN_SUPPORTED_SCHEMA = (\d+);", card)
 
     assert match is not None
     assert int(match.group(1)) == SCHEMA_VERSION
+    # The card must keep reading older payloads: an additive field is not a
+    # breaking change, and between an update landing on disk and the Home
+    # Assistant restart the new bundle sees the previous schema.
+    assert oldest is not None
+    assert 1 <= int(oldest.group(1)) <= SCHEMA_VERSION
 
 
 def test_committed_bundle_exists_and_is_a_module() -> None:

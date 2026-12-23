@@ -160,8 +160,14 @@ Payload:
 - `summary` is **per-connection** (after permission filtering), while the aggregate sensor is
   global — that difference is intentional and documented.
 - `schema_version` is mandatory: HACS version skew (cache-busted URL, cached companion-app JS)
-  makes "new integration + old card" routine. The card declares `EXPECTED_SCHEMA` and renders
-  a mismatch row instead of cascading `undefined`s.
+  makes "new integration + old card" routine. The card renders a mismatch row instead of
+  cascading `undefined`s — but only for a payload it cannot read: it accepts the range
+  `MIN_SUPPORTED_SCHEMA..EXPECTED_SCHEMA` (currently 1..2). Adding a field (like
+  `last_watered`, schema 2) does not break either side, so the new card reads a schema 1
+  payload with the field treated as absent. That range is what makes the ordinary
+  "HACS wrote the new files, Home Assistant has not restarted yet" state work: the panel was
+  registered by the old module with the old `?v=` URL, the JS on disk is the new bundle, the
+  payload is still the old schema. A hard version check turned that into a dead end.
 - No `server_now`: the server decides, so no client clock enters the verdict.
 
 **Hashed field set** (payload pushed only when this changes):
@@ -496,7 +502,7 @@ await panel_custom.async_register_panel(
     webcomponent_name="watering-project-panel",
     sidebar_title="Watering Project",
     sidebar_icon="mdi:sprout",
-    module_url=f"{STATIC_URL_PATH}/{CARD_FILENAME}?v={VERSION}",
+    module_url=card_url(version),  # version = installed_version()
     config={},
 )
 ```
@@ -511,8 +517,12 @@ await panel_custom.async_register_panel(
   a plain unload/reload: adding and removing the panel in quick succession (an options save
   reloads the entry) makes the frontend treat the route as unknown and bounce the next visit
   to the default dashboard — caught by e2e, fixed by moving removal to `async_remove_entry`.
-- Cache busting is derived from `const.VERSION`, which mirrors `manifest.json`
+- Cache busting is derived from the version in `manifest.json` **on disk**
+  (`installed_version()`), which mirrors `const.VERSION` in a release
   (`tests/test_repo_consistency.py` fails when they drift). No manual `?v=` bump.
+  After an update and before a restart the two differ: the module still running is old,
+  the bundle being served is new, so the URL follows the file, and the log says
+  *"Watering Project X is installed but Y is still running; restart Home Assistant"*.
 - Static path is registered **once in `async_setup`** via
   `hass.http.async_register_static_paths([StaticPathConfig(...)])` (the module-level helper
   was removed in 2026.x), guarded by a `hass.data` flag — per-entry registration raises on the
@@ -873,11 +883,11 @@ npx playwright test
 
 Lint/format: `ruff check` + `ruff format` (Python), `eslint` + `prettier` (TS), pre-commit.
 
-Status: 192 Python tests, 51 Vitest tests and 10 Playwright scenarios green on
+Status: 194 Python tests, 53 Vitest tests and 10 Playwright scenarios green on
 HA 2026.10.2 / Python 3.14 (classification,
 discovery, battery tracker, verdict history, evaluation pipeline, entities, config/options
 flow, version gate, notification matrix, websocket subscription, diagnostics, static card
-serving, fake-hardware round trip, golden fixture), 51 Vitest tests for the card
+serving, fake-hardware round trip, golden fixture), 53 Vitest tests for the card
 (`cd frontend && npm test`) and 10 Playwright scenarios against a real container
 (`cd tests/e2e && docker compose up -d && npx playwright test`).
 

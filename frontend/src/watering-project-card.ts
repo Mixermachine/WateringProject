@@ -17,6 +17,7 @@ import {
 import { PANEL_TYPE, WateringProjectPanel } from "./panel";
 import {
   EXPECTED_SCHEMA,
+  MIN_SUPPORTED_SCHEMA,
   type CardConfig,
   type ConnectionState,
   type HassEntityState,
@@ -163,14 +164,23 @@ export class WateringProjectCard extends LitElement {
       return this._frame(this._statusRow("Loading plant status…", "", false));
     }
 
-    if (payload.schema_version !== EXPECTED_SCHEMA) {
+    if (
+      payload.schema_version < MIN_SUPPORTED_SCHEMA ||
+      payload.schema_version > EXPECTED_SCHEMA
+    ) {
+      const received = payload.schema_version;
+      // Only reachable for a payload this bundle genuinely cannot read (a
+      // breaking change). Name the side that is behind, so the instruction is
+      // the one that actually helps.
+      const detail =
+        received > EXPECTED_SCHEMA
+          ? `The integration sent payload schema ${received}, this card bundle reads up to ` +
+            `${EXPECTED_SCHEMA}. The browser is running an older card — reload the page.`
+          : `The integration sent payload schema ${received}, this card bundle reads schemas ` +
+            `${MIN_SUPPORTED_SCHEMA} to ${EXPECTED_SCHEMA}. The running integration is older ` +
+            "than the installed files — restart Home Assistant to load the update.";
       return this._frame(
-        this._statusRow(
-          "Card and integration versions do not match.",
-          `The card expects schema ${EXPECTED_SCHEMA} but received ${payload.schema_version}. ` +
-            "Bump the `?v=` suffix of the card resource URL so the browser reloads the card.",
-          false,
-        ),
+        this._statusRow("Card and integration versions do not match.", detail, false),
       );
     }
 

@@ -7,6 +7,7 @@ subscription. The Lovelace card only presents what this code decided.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -57,7 +58,29 @@ def homeassistant_version_supported(version: str) -> bool:
 WWW_PATH: Final = Path(__file__).parent / "www"
 STATIC_URL_PATH: Final = f"/{DOMAIN}"
 CARD_FILENAME: Final = "watering-project-card.js"
-CARD_URL: Final = f"{STATIC_URL_PATH}/{CARD_FILENAME}?v={VERSION}"
+MANIFEST_PATH: Final = Path(__file__).parent / "manifest.json"
+
+
+def installed_version(manifest_path: Path | None = None) -> str:
+    """Version of the files on disk.
+
+    ``VERSION`` is the version of the module that is *running*. The card bundle
+    next to it belongs to whatever was installed last, so after an update and
+    before a restart the two differ. The panel URL must cache-bust against the
+    bundle that will actually be served, which is the on-disk manifest's version.
+    """
+    path = manifest_path or MANIFEST_PATH
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return VERSION
+    version = manifest.get("version") if isinstance(manifest, dict) else None
+    return version if isinstance(version, str) and version else VERSION
+
+
+def card_url(version: str) -> str:
+    """URL of the card bundle, versioned for cache busting."""
+    return f"{STATIC_URL_PATH}/{CARD_FILENAME}?v={version}"
 
 
 async def _async_register_panel(hass: HomeAssistant) -> None:
@@ -73,13 +96,21 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         return
     if PANEL_URL_PATH in hass.data.get(frontend.DATA_PANELS, {}):
         return
+    version = installed_version()
+    if version != VERSION:
+        _LOGGER.warning(
+            "Watering Project %s is installed but %s is still running; restart Home "
+            "Assistant to load the update",
+            version,
+            VERSION,
+        )
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_ELEMENT,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
-        module_url=CARD_URL,
+        module_url=card_url(version),
         require_admin=False,
         config={},
     )

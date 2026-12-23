@@ -2,11 +2,22 @@
  * Wire format of the `watering_project/subscribe` payload.
  *
  * The Python side owns every rule; these types only describe what the card is
- * allowed to read. `EXPECTED_SCHEMA` is bumped whenever this contract breaks, so
- * a card left behind by a browser cache renders a mismatch row instead of
- * cascading `undefined`s.
+ * allowed to read.
+ *
+ * Schema policy: a field that is only *added* does not break either side (an
+ * old card ignores it, a new card treats it as absent), so the card accepts
+ * every schema from `MIN_SUPPORTED_SCHEMA` up to `EXPECTED_SCHEMA`. Only a
+ * payload outside that range — newer than the bundle (stale browser cache) or
+ * older than anything this bundle understands — renders the mismatch row.
+ *
+ * This matters for the upgrade itself: HACS/Marketplace writes the new files to
+ * disk while Home Assistant still runs the old Python module, and the panel was
+ * registered with the old cache-busting URL. The page then loads the *new*
+ * bundle against the *old* payload. Failing on any schema difference turned
+ * that ordinary "files updated, restart pending" state into a dead end.
  */
 
+export const MIN_SUPPORTED_SCHEMA = 1;
 export const EXPECTED_SCHEMA = 2;
 
 export type PlantStatus = "suspect_battery" | "no_data" | "dry" | "healthy";
@@ -30,8 +41,12 @@ export interface PlantRecord {
   needs_water: boolean;
   moisture: number | null;
   zero_days: number | null;
-  /** ISO timestamp inferred from the last rapid moisture rise, or null. */
-  last_watered: string | null;
+  /**
+   * ISO timestamp inferred from the last rapid moisture rise, or null. Absent
+   * (undefined) on schema 1 payloads, i.e. from an integration that predates
+   * watering tracking.
+   */
+  last_watered?: string | null;
   battery: BatteryInfo;
 }
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CARD_TYPE, WateringProjectCard } from "../src/watering-project-card";
 import {
   EXPECTED_SCHEMA,
+  MIN_SUPPORTED_SCHEMA,
   type CardConfig,
   type HassEntityState,
   type HomeAssistantLike,
@@ -472,11 +473,51 @@ describe("connection states", () => {
   });
 
   it("reports a schema mismatch instead of rendering undefined", async () => {
-    const mismatched = { ...cloneGolden(), schema_version: 99 };
+    const mismatched = { ...cloneGolden(), schema_version: EXPECTED_SCHEMA + 1 };
     const { element } = await mount(mismatched as WateringPayload);
 
     expect(textOf(element, ".status-title")).toMatch(/versions do not match/);
-    expect(textOf(element, ".status-detail")).toContain("99");
+    expect(textOf(element, ".status-detail")).toContain(String(EXPECTED_SCHEMA + 1));
+    // The old advice ("bump the ?v= suffix of the card resource URL") is stale:
+    // there is no manual resource since the panel registers itself.
+    expect(textOf(element, ".status-detail")).not.toContain("?v=");
+    // A payload newer than the bundle means the cached card is behind.
+    expect(textOf(element, ".status-detail")).toMatch(/reload the page/i);
+    expect(query(element, "[data-section]")).toBeNull();
+  });
+
+  it("reads a schema 1 payload (no last_watered field) without a mismatch row", async () => {
+    // The state right after an update before Home Assistant restarts: the JS on
+    // disk is the new bundle, the running Python still sends schema 1.
+    const legacy = cloneGolden() as unknown as {
+      schema_version: number;
+      plants: Array<Record<string, unknown>>;
+    };
+    legacy.schema_version = MIN_SUPPORTED_SCHEMA;
+    for (const plant of legacy.plants) {
+      delete plant["last_watered"];
+    }
+    const { element, card } = await mount(legacy as unknown as WateringPayload);
+
+    expect(queryAll(element, ".status")).toEqual([]);
+    expect(queryAll(element, "[data-section]").map((node) => node.getAttribute("data-section")))
+      .toEqual(["suspect", "dry", "no_data", "healthy"]);
+
+    const row = queryAll<HTMLButtonElement>(element, ".plant-row")[0];
+    row?.click();
+    await card.updateComplete;
+    const terms = queryAll(element, ".details dt").map((node) => node.textContent);
+    const values = queryAll(element, ".details dd").map((node) => node.textContent?.trim());
+    expect(values[terms.indexOf("Last watered")]).toBe("unknown");
+  });
+
+  it("reports a payload older than anything the card understands", async () => {
+    const tooOld = { ...cloneGolden(), schema_version: MIN_SUPPORTED_SCHEMA - 1 };
+    const { element } = await mount(tooOld as WateringPayload);
+
+    expect(textOf(element, ".status-title")).toMatch(/versions do not match/);
+    // Older payload means the running integration is behind the installed files.
+    expect(textOf(element, ".status-detail")).toMatch(/restart Home Assistant/i);
     expect(query(element, "[data-section]")).toBeNull();
   });
 
