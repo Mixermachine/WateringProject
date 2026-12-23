@@ -247,6 +247,65 @@ describe("render", () => {
     expect(queryAll(element, ".badge")).toEqual([]);
   });
 
+  it("badges a flat battery in the folded row", async () => {
+    // The case the integration exists for: a sensor reports 0 % for weeks while
+    // still sending moisture. The badge must be visible without unfolding.
+    const plant = makePlant({
+      plant_id: "a",
+      label: "A",
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 0, last_seen: "2025-01-01T09:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "40", attributes: {} },
+      "sensor.a_battery": { state: "0", attributes: {} },
+    });
+    const { element, card } = await mount(hass);
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    const row = query<HTMLButtonElement>(element, ".plant-row");
+    expect(row?.getAttribute("aria-expanded")).toBe("false");
+    expect(queryAll(element, ".badge").map((node) => node.textContent)).toEqual(["low battery"]);
+    expect(query(element, ".badge")?.classList.contains("badge-warn")).toBe(true);
+  });
+
+  it("reads the live battery state for the badge, not just the payload", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "A",
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 80, last_seen: "2025-01-01T09:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "40", attributes: {} },
+      "sensor.a_battery": { state: "1", attributes: {} },
+    });
+    const { element, card } = await mount(hass);
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(queryAll(element, ".badge").map((node) => node.textContent)).toEqual(["low battery"]);
+  });
+
+  it("does not badge a battery that still has charge", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "A",
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 55, last_seen: "2025-01-01T09:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "40", attributes: {} },
+      "sensor.a_battery": { state: "55", attributes: {} },
+    });
+    const { element, card } = await mount(hass);
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(queryAll(element, ".badge")).toEqual([]);
+  });
+
   it("expands a row into details with an absolute timestamp", async () => {
     const plant = makePlant({
       plant_id: "a",

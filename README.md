@@ -437,8 +437,9 @@ Four sections, driven purely by server `status`:
 - Ordering inside a section: rooms alphabetically, then moisture ascending, `null` last;
   `Unassigned` last.
 - Compact row: plant name + moisture %, plus a `temp?`/`batt?` badge when the entity exists
-  but does not report. A plant without a battery sensor is not "unknown" — it has none, and
-  gets no badge.
+  but does not report, and a `low battery` badge when the battery reads 1 % or less (same
+  cut-off the battery clock uses, so a 0 % sensor shows it from day one, folded or not). A
+  plant without a battery sensor is not "unknown" — it has none, and gets no badge.
 - Expanded row: temperature, battery %, absolute **last reported** timestamp
   (`last_reported`, falling back to `last_updated`; never `last_changed`), area, `zero_days`
   when suspect. Absolute timestamps only — relative text would need a render tick.

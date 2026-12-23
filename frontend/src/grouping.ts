@@ -198,3 +198,30 @@ export function formatStateValue(state: HassEntityState | undefined, fallback = 
 export function isEntityUnavailable(state: HassEntityState | undefined): boolean {
   return parseNumericState(state) === null;
 }
+
+/**
+ * A battery reading at or below this counts as flat. The server's battery clock
+ * uses the same cut-off (`battery_is_zero`: value <= 1), so the badge and the
+ * integration agree on what "empty" means; a sensor that reports 1 % still has
+ * the clock running.
+ */
+export const BATTERY_LOW_PERCENT = 1;
+
+/**
+ * Whether the plant's battery reads flat right now.
+ *
+ * Live `hass.states` wins when it carries a number (the payload's `battery`
+ * block is written at evaluation time); otherwise the last value the server
+ * recorded is used, which is also what keeps the badge honest while a sensor is
+ * unavailable — its clock keeps running on that reading.
+ */
+export function isBatteryLow(
+  plant: PlantRecord,
+  state: HassEntityState | undefined,
+): boolean {
+  if (plant.battery_entity_id === null) {
+    return false;
+  }
+  const value = parseNumericState(state) ?? plant.battery.last_value;
+  return value !== null && value <= BATTERY_LOW_PERCENT;
+}

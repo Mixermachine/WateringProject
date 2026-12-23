@@ -8,6 +8,7 @@ import {
   formatTimestamp,
   groupByRoom,
   groupPlants,
+  isBatteryLow,
   isEntityUnavailable,
   parseNumericState,
   type SectionKey,
@@ -444,6 +445,9 @@ export class WateringProjectCard extends LitElement {
     const batteryUnknown =
       plant.battery_entity_id !== null &&
       (plant.battery.never_reported || isEntityUnavailable(batteryState));
+    // Shown in the folded row: a flat battery is worth seeing without unfolding
+    // the plant, and it is the reading the battery clock runs on.
+    const batteryLow = isBatteryLow(plant, batteryState);
 
     const moisture = this._liveMoisture(plant);
 
@@ -457,6 +461,11 @@ export class WateringProjectCard extends LitElement {
         >
           <span class="dot" aria-hidden="true"></span>
           <span class="plant-name">${plant.label}</span>
+          ${batteryLow
+            ? html`<span class="badge badge-warn" title="Battery reads 1 % or less"
+                >low battery</span
+              >`
+            : nothing}
           ${temperatureUnknown
             ? html`<span class="badge" title="Temperature unknown">temp?</span>`
             : nothing}
@@ -615,13 +624,17 @@ export class WateringProjectCard extends LitElement {
     }
 
     .plant-name {
-      flex: 1;
+      /* The badges sit right after the name; the moisture value is what takes the
+         remaining space (margin-left: auto), not the name. */
+      flex: 0 1 auto;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
     .moisture {
+      margin-left: auto;
       font-variant-numeric: tabular-nums;
       color: var(--secondary-text-color);
     }
@@ -634,6 +647,11 @@ export class WateringProjectCard extends LitElement {
       font-size: 0.7rem;
       line-height: 1.5;
       white-space: nowrap;
+    }
+
+    .badge-warn {
+      border-color: var(--warning-color, #b26a00);
+      color: var(--warning-color, #b26a00);
     }
 
     .details {

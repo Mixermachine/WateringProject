@@ -112,7 +112,7 @@ dashboard, no YAML.
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.2` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.2.3` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.
@@ -152,9 +152,11 @@ automation:
 - **No plants found** — check `device_class: moisture` and unit `%` on the sensor,
   and that the device is not excluded. **Settings → Devices & services → Watering
   Project → Configure** lists excluded devices in the card footer.
-- **Battery shows 0 % for weeks** — expected for rechargeable sensors. The plant is
-  moved to section 1 and a repair issue appears; it will not be reported as thirsty
-  while the battery is suspect.
+- **Battery shows 0 % for weeks** — expected for rechargeable sensors. From the
+  first flat reading the folded row shows a `low battery` badge; after
+  `battery_suspect_days` (default 30) the plant moves to section 1 and a repair
+  issue appears, and it will not be reported as thirsty while the battery is
+  suspect.
 - **Tab missing** — the panel is registered when the config entry is set up, and an
   open browser is told automatically; if it is missing, reload once and check that
   the entry says *Loaded*. If the entry is unloaded/disabled, the tab stays but the

@@ -92,6 +92,12 @@ test("2. renders sections that match the needs_water entities", async ({ page })
   expect(cactus?.state).toBe("off");
 
   await expect(card(page).locator('.plant-row[data-status="dry"]')).toHaveCount(3);
+
+  // Baseline: Monstera's battery reports 0 % (flat for 0 days, so not suspect).
+  // The row is folded and the badge is visible without expanding it.
+  const monsteraRow = card(page).locator(".plant-row", { hasText: "Monstera" });
+  await expect(monsteraRow).toHaveAttribute("aria-expanded", "false");
+  await expect(monsteraRow.locator(".badge")).toHaveText("low battery");
 });
 
 test("3. section 1 appears only when a battery goes suspect", async ({ page }) => {
