@@ -153,6 +153,9 @@ def test_installed_version_reads_the_manifest_and_tolerates_junk(tmp_path) -> No
     from custom_components.watering_project import installed_version
     from custom_components.watering_project.const import VERSION
 
+    # The real manifest on disk carries the running version in a release.
+    assert installed_version() == VERSION
+
     good = tmp_path / "manifest.json"
     good.write_text('{"version": "1.2.3"}', encoding="utf-8")
     assert installed_version(good) == "1.2.3"

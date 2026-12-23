@@ -485,6 +485,7 @@ describe("connection states", () => {
     expect(textOf(element, ".status-detail")).not.toContain("?v=");
     // A payload newer than the bundle means the cached card is behind.
     expect(textOf(element, ".status-detail")).toMatch(/reload the page/i);
+    expect(textOf(element, ".status-detail")).not.toMatch(/restart/i);
     expect(query(element, "[data-section]")).toBeNull();
   });
 
@@ -505,7 +506,11 @@ describe("connection states", () => {
     expect(queryAll(element, "[data-section]").map((node) => node.getAttribute("data-section")))
       .toEqual(["suspect", "dry", "no_data", "healthy"]);
     // Not an error screen: a non-blocking hint names the pending restart.
-    expect(textOf(element, ".notice")).toContain("Restart Home Assistant");
+    const notice = query(element, ".notice");
+    expect(notice?.getAttribute("role")).toBe("status");
+    expect(notice?.textContent?.replace(/\s+/g, " ")).toContain("Restart Home Assistant");
+    expect(textOf(element, ".notice")).toContain("payload schema 1");
+    expect(textOf(element, ".notice")).toContain(`this card reads ${EXPECTED_SCHEMA}`);
 
     const row = queryAll<HTMLButtonElement>(element, ".plant-row")[0];
     row?.click();

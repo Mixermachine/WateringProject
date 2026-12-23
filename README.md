@@ -888,7 +888,7 @@ npx playwright test
 
 Lint/format: `ruff check` + `ruff format` (Python), `eslint` + `prettier` (TS), pre-commit.
 
-Status: 194 Python tests, 53 Vitest tests and 10 Playwright scenarios green on
+Status: 199 Python tests, 53 Vitest tests and 10 Playwright scenarios green on
 HA 2026.10.2 / Python 3.14 (classification,
 discovery, battery tracker, verdict history, evaluation pipeline, entities, config/options
 flow, version gate, notification matrix, websocket subscription, diagnostics, static card
@@ -933,7 +933,7 @@ frontend/
   package.json, package-lock.json, vite.config.ts, tsconfig.json
 tests/
   conftest.py, test_classification.py, test_discovery.py, test_battery.py,
-  test_verdicts.py, test_watering.py, test_evaluate.py, test_entities.py, test_config_flow.py,
+  test_verdicts.py, test_watering.py, test_store.py, test_evaluate.py, test_entities.py, test_config_flow.py,
   test_notifications.py, test_websocket.py, test_diagnostics.py, test_init.py,
   test_golden.py
 docker/test.Dockerfile   # Linux test image (authoritative harness)
