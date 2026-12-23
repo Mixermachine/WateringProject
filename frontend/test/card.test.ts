@@ -167,6 +167,8 @@ describe("render", () => {
     );
     expect(sections).toEqual(["suspect", "dry", "no_data", "healthy"]);
 
+    // Current payload: no pending-update hint.
+    expect(query(element, ".notice")).toBeNull();
     expect(query(element, ".section-suspect .count")?.textContent).toBe("1");
     expect(query(element, ".section-dry .count")?.textContent).toBe("2");
     expect(query(element, ".section-no_data .count")?.textContent).toBe("1");
@@ -502,6 +504,8 @@ describe("connection states", () => {
     expect(queryAll(element, ".status")).toEqual([]);
     expect(queryAll(element, "[data-section]").map((node) => node.getAttribute("data-section")))
       .toEqual(["suspect", "dry", "no_data", "healthy"]);
+    // Not an error screen: a non-blocking hint names the pending restart.
+    expect(textOf(element, ".notice")).toContain("Restart Home Assistant");
 
     const row = queryAll<HTMLButtonElement>(element, ".plant-row")[0];
     row?.click();

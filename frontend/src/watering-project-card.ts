@@ -197,6 +197,12 @@ export class WateringProjectCard extends LitElement {
     }
 
     return this._frame(html`
+      ${payload.schema_version < EXPECTED_SCHEMA
+        ? html`<p class="notice" role="status">
+            The integration is still on the previous version (payload schema ${payload.schema_version},
+            this card reads ${EXPECTED_SCHEMA}). Restart Home Assistant to finish the update.
+          </p>`
+        : nothing}
       ${this._config?.title
         ? html`<h2 class="card-title">${this._config.title}</h2>`
         : nothing}
@@ -540,6 +546,16 @@ export class WateringProjectCard extends LitElement {
 
     .content {
       padding: 12px 16px 16px;
+    }
+
+    .notice {
+      margin: 0 0 12px;
+      padding: 6px 10px;
+      border-left: 3px solid var(--warning-color, #ff9800);
+      border-radius: 4px;
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.04));
+      color: var(--secondary-text-color);
+      font-size: 0.85rem;
     }
 
     .card-title {

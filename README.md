@@ -168,6 +168,11 @@ Payload:
   "HACS wrote the new files, Home Assistant has not restarted yet" state work: the panel was
   registered by the old module with the old `?v=` URL, the JS on disk is the new bundle, the
   payload is still the old schema. A hard version check turned that into a dead end.
+  A payload newer than the bundle, or older than the supported range, still renders the
+  mismatch row — and it names the side that is behind (reload the page vs restart Home
+  Assistant). When the payload is older but still readable, the card renders normally with a
+  non-blocking notice: *"The integration is still on the previous version (payload schema N,
+  this card reads M). Restart Home Assistant to finish the update."*
 - No `server_now`: the server decides, so no client clock enters the verdict.
 
 **Hashed field set** (payload pushed only when this changes):

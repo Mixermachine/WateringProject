@@ -116,7 +116,7 @@ dashboard, no YAML.
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.5` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.2.6` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.
@@ -161,6 +161,8 @@ automation:
   `battery_suspect_days` (default 30) the plant moves to section 1 and a repair
   issue appears, and it will not be reported as thirsty while the battery is
   suspect.
+- **"The integration is still on the previous version"** — right after an update and before
+  Home Assistant restarts. The tab works; restart Home Assistant to load the new integration.
 - **"Card and integration versions do not match"** — the browser script and the running
   integration are from different releases; the message names the side that is behind.
   Right after an update the running integration is still the old one until Home Assistant
