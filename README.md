@@ -478,6 +478,15 @@ Four sections, driven purely by server `status`:
   but does not report, and a `low battery` badge when the battery reads 1 % or less (same
   cut-off the battery clock uses, so a 0 % sensor shows it from day one, folded or not). A
   plant without a battery sensor is not "unknown" — it has none, and gets no badge.
+- View switch: **List** (default) and **Cards** in the panel's top bar, remembered per browser
+  in `localStorage` (`watering-project:view`). The panel sets the card's `view` property; a card
+  added to a dashboard keeps the list.
+- Card view: same sections, rooms and ordering, but one responsive grid per room
+  (`repeat(auto-fill, minmax(190px, 1fr))` — five columns at 1280 px, two at 480 px, no media
+  queries). A collapsed card shows the status dot, the plant name, the moisture and the battery
+  value (omitted when the plant has no battery sensor), plus the same badges; the dot colour is
+  keyed on `data-status` on the card button, like the list row. Expanding a card renders the
+  same details block as the list.
 - Expanded row: temperature, battery %, absolute **last reported** timestamp
   (`last_reported`, falling back to `last_updated`; never `last_changed`), absolute **last
   watered** timestamp (inferred, see *Last-watered tracking*), area, `zero_days` when suspect.
@@ -794,9 +803,9 @@ HACS is pinned to the 2026.10 series on purpose: Home Assistant 2026.11 replaces
 with the native Marketplace and HACS refuses to start. A repo-consistency test fails
 if the image drifts off that series, so the lane cannot rot silently.
 
-### L4 — end-to-end (Playwright against Docker HA) — implemented, 10 scenarios
+### L4 — end-to-end (Playwright against Docker HA) — implemented, 11 scenarios
 
-`cd tests/e2e && docker compose up -d && npx playwright test` — 10/10 green against
+`cd tests/e2e && docker compose up -d && npx playwright test` — 11/11 green against
 `ghcr.io/home-assistant/home-assistant:2026.10.2`.
 
 Harness (`harness/api.ts`): onboarding automation (`/api/onboarding/users` → `core_config` →
@@ -838,6 +847,9 @@ Scenarios:
    produces no second call.
 9. Drying a plant down and watering it back up records a fresh `last_watered`, pushed live to
    the expanded row's `Last watered` line without a reload.
+10. Card view: cards show name, moisture and battery without unfolding; expanding reuses the
+    details block; the column count drops from 5 to 2 when the viewport narrows; the choice
+    survives a reload and switching back restores the list.
 
 ### L5 — acceptance (manual, real hardware)
 
@@ -853,7 +865,7 @@ restart with a plant at `0%` keeps `zero_days`; 10-minute soak.
   **card** job: `npm ci`, `tsc --noEmit`, `vitest run`, then `vite build` and
   `git diff --exit-code custom_components/watering_project/www` so a stale committed bundle
   fails the build.
-- `e2e.yml` → `npm ci`, Playwright chromium, `docker compose up -d`, 10 scenarios; container
+- `e2e.yml` → `npm ci`, Playwright chromium, `docker compose up -d`, 11 scenarios; container
   logs and `test-results/` are uploaded on failure and the stack is torn down with `-v`.
 - `hassfest.yml` → manifest, strings and translations. HACS validation is enabled once the
   repository becomes public.
@@ -888,11 +900,11 @@ npx playwright test
 
 Lint/format: `ruff check` + `ruff format` (Python), `eslint` + `prettier` (TS), pre-commit.
 
-Status: 199 Python tests, 53 Vitest tests and 10 Playwright scenarios green on
+Status: 199 Python tests, 61 Vitest tests and 11 Playwright scenarios green on
 HA 2026.10.2 / Python 3.14 (classification,
 discovery, battery tracker, verdict history, evaluation pipeline, entities, config/options
 flow, version gate, notification matrix, websocket subscription, diagnostics, static card
-serving, fake-hardware round trip, golden fixture), 53 Vitest tests for the card
+serving, fake-hardware round trip, golden fixture), 61 Vitest tests for the card
 (`cd frontend && npm test`) and 10 Playwright scenarios against a real container
 (`cd tests/e2e && docker compose up -d && npx playwright test`).
 
@@ -943,7 +955,7 @@ tests/e2e/
   README.md, docker-compose.yml, playwright.config.ts, package.json, tsconfig.json
   config/{configuration.yaml,ui-lovelace.yaml}   # runtime state gitignored
   harness/{api,state,global-setup}.ts
-  specs/watering-card.spec.ts                    # 10 scenarios
+  specs/watering-card.spec.ts                    # 11 scenarios
 dev/fake_plants/         # dev-only fake hardware, own config entry
   __init__.py            # devices/areas/entities + set_* services
   config_flow.py         # single-instance UI flow

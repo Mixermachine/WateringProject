@@ -111,12 +111,16 @@ dashboard, no YAML.
   the top-left corner (returns to the previous page) and the title *Watering
   Project*.
 - Removing the integration removes the tab again (same live update).
+- The top bar also has a **List / Cards** switch. Cards keep the same sections, rooms and
+  order but show name, moisture and battery at a glance; the grid adapts its column count to
+  the window width, and the choice is remembered in the browser. Click a card to expand its
+  details.
 
 ### Want the card on a normal dashboard too?
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.2.6` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.3.0` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.

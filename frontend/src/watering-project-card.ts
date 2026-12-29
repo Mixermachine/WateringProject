@@ -23,6 +23,7 @@ import {
   type HassEntityState,
   type HomeAssistantLike,
   type PlantRecord,
+  type ViewMode,
   type WateringPayload,
 } from "./types";
 
@@ -67,6 +68,17 @@ function errorMessage(error: unknown): string {
   return String(error);
 }
 
+interface PlantFlags {
+  states: HomeAssistantLike["states"];
+  batteryState: HassEntityState | undefined;
+  temperatureState: HassEntityState | undefined;
+  temperatureUnknown: boolean;
+  batteryUnknown: boolean;
+  batteryLow: boolean;
+  hasBadges: boolean;
+  moisture: number | null;
+}
+
 export class WateringProjectCard extends LitElement {
   // `hass` is intentionally *not* a Lit reactive property: Lit would generate an
   // accessor on this prototype and shadow the memoising setter below, re-rendering
@@ -76,7 +88,11 @@ export class WateringProjectCard extends LitElement {
     _connection: { state: true },
     _expanded: { state: true },
     _collapsed: { state: true },
+    view: { attribute: false },
   };
+
+  /** Layout: the panel sets it; a dashboard card keeps the list default. */
+  view: ViewMode = "list";
 
   private _config?: CardConfig;
   private _hassValue?: HomeAssistantLike;
@@ -415,6 +431,7 @@ export class WateringProjectCard extends LitElement {
 
     const collapsed = this._collapsed.get(spec.key) === true;
     const panelId = `${this._uid}-${spec.key}`;
+    const cards = this.view === "cards";
 
     return html`
       <section class="section section-${spec.key}" data-section=${spec.key}>
@@ -435,7 +452,11 @@ export class WateringProjectCard extends LitElement {
                 (room) => html`
                   <div class="room">
                     <h3 class="room-title">${room.area}</h3>
-                    ${room.plants.map((plant) => this._renderPlant(plant))}
+                    ${cards
+                      ? html`<div class="plant-grid">
+                          ${room.plants.map((plant) => this._renderPlantCard(plant))}
+                        </div>`
+                      : room.plants.map((plant) => this._renderPlant(plant))}
                   </div>
                 `,
               )}
@@ -444,8 +465,7 @@ export class WateringProjectCard extends LitElement {
     `;
   }
 
-  private _renderPlant(plant: PlantRecord): TemplateResult {
-    const expanded = this._expanded.has(plant.plant_id);
+  private _plantFlags(plant: PlantRecord): PlantFlags {
     const states = this._hassValue?.states ?? {};
     const batteryState = plant.battery_entity_id === null
       ? undefined
@@ -461,11 +481,67 @@ export class WateringProjectCard extends LitElement {
     const batteryUnknown =
       plant.battery_entity_id !== null &&
       (plant.battery.never_reported || isEntityUnavailable(batteryState));
-    // Shown in the folded row: a flat battery is worth seeing without unfolding
-    // the plant, and it is the reading the battery clock runs on.
+    // Shown without unfolding: a flat battery is worth seeing, and it is the
+    // reading the battery clock runs on.
     const batteryLow = isBatteryLow(plant, batteryState);
 
-    const moisture = this._liveMoisture(plant);
+    return {
+      states,
+      batteryState,
+      temperatureState,
+      temperatureUnknown,
+      batteryUnknown,
+      batteryLow,
+      hasBadges: batteryLow || temperatureUnknown || batteryUnknown,
+      moisture: this._liveMoisture(plant),
+    };
+  }
+
+  private _renderBadges(flags: PlantFlags): TemplateResult {
+    return html`${flags.batteryLow
+        ? html`<span class="badge badge-warn" title="Battery reads 1 % or less"
+            >low battery</span
+          >`
+        : nothing}${flags.temperatureUnknown
+        ? html`<span class="badge" title="Temperature unknown">temp?</span>`
+        : nothing}${flags.batteryUnknown
+        ? html`<span class="badge" title="Battery value unknown">batt?</span>`
+        : nothing}`;
+  }
+
+  private _renderDetails(plant: PlantRecord, flags: PlantFlags): TemplateResult {
+    return html`
+      <dl class="details">
+        <dt>Room</dt>
+        <dd>${areaLabel(plant)}</dd>
+        <dt>Temperature</dt>
+        <dd>${formatStateValue(flags.temperatureState)}</dd>
+        <dt>Battery</dt>
+        <dd>${formatStateValue(flags.batteryState)}</dd>
+        <dt>Last reported</dt>
+        <dd>
+          ${formatTimestamp(
+            flags.states[plant.moisture_entity_id]?.last_reported ??
+              flags.states[plant.moisture_entity_id]?.last_updated,
+          )}
+        </dd>
+        <dt>Last watered</dt>
+        <dd>
+          <time datetime=${plant.last_watered ?? nothing}
+            >${formatTimestamp(plant.last_watered)}</time
+          >
+        </dd>
+        ${plant.zero_days !== null
+          ? html`<dt>Battery flat for</dt>
+              <dd>${plant.zero_days} ${plant.zero_days === 1 ? "day" : "days"}</dd>`
+          : nothing}
+      </dl>
+    `;
+  }
+
+  private _renderPlant(plant: PlantRecord): TemplateResult {
+    const expanded = this._expanded.has(plant.plant_id);
+    const flags = this._plantFlags(plant);
 
     return html`
       <div class="plant" data-plant-id=${plant.plant_id}>
@@ -477,48 +553,43 @@ export class WateringProjectCard extends LitElement {
         >
           <span class="dot" aria-hidden="true"></span>
           <span class="plant-name">${plant.label}</span>
-          ${batteryLow
-            ? html`<span class="badge badge-warn" title="Battery reads 1 % or less"
-                >low battery</span
-              >`
-            : nothing}
-          ${temperatureUnknown
-            ? html`<span class="badge" title="Temperature unknown">temp?</span>`
-            : nothing}
-          ${batteryUnknown
-            ? html`<span class="badge" title="Battery value unknown">batt?</span>`
-            : nothing}
-          <span class="moisture">${formatMoisture(moisture)}</span>
+          ${this._renderBadges(flags)}
+          <span class="moisture">${formatMoisture(flags.moisture)}</span>
         </button>
-        ${expanded
-          ? html`
-              <dl class="details">
-                <dt>Room</dt>
-                <dd>${areaLabel(plant)}</dd>
-                <dt>Temperature</dt>
-                <dd>${formatStateValue(temperatureState)}</dd>
-                <dt>Battery</dt>
-                <dd>${formatStateValue(batteryState)}</dd>
-                <dt>Last reported</dt>
-                <dd>
-                  ${formatTimestamp(
-                    states[plant.moisture_entity_id]?.last_reported ??
-                      states[plant.moisture_entity_id]?.last_updated,
-                  )}
-                </dd>
-                <dt>Last watered</dt>
-                <dd>
-                  <time datetime=${plant.last_watered ?? nothing}
-                    >${formatTimestamp(plant.last_watered)}</time
-                  >
-                </dd>
-                ${plant.zero_days !== null
-                  ? html`<dt>Battery flat for</dt>
-                      <dd>${plant.zero_days} ${plant.zero_days === 1 ? "day" : "days"}</dd>`
-                  : nothing}
-              </dl>
-            `
-          : nothing}
+        ${expanded ? this._renderDetails(plant, flags) : nothing}
+      </div>
+    `;
+  }
+
+  private _renderPlantCard(plant: PlantRecord): TemplateResult {
+    const expanded = this._expanded.has(plant.plant_id);
+    const flags = this._plantFlags(plant);
+
+    return html`
+      <div class="plant plant-card" data-plant-id=${plant.plant_id}>
+        <button
+          class="plant-card-button"
+          aria-expanded=${expanded ? "true" : "false"}
+          data-status=${plant.status}
+          @click=${() => this._togglePlant(plant)}
+        >
+          <span class="plant-card-head">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="plant-name">${plant.label}</span>
+          </span>
+          <span class="plant-card-values">
+            <span class="moisture">${formatMoisture(flags.moisture)}</span>
+            ${plant.battery_entity_id === null
+              ? nothing
+              : html`<span class="battery" title="Battery"
+                  >${formatStateValue(flags.batteryState)}</span
+                >`}
+          </span>
+          ${flags.hasBadges
+            ? html`<span class="plant-card-badges">${this._renderBadges(flags)}</span>`
+            : nothing}
+        </button>
+        ${expanded ? this._renderDetails(plant, flags) : nothing}
       </div>
     `;
   }
@@ -643,15 +714,15 @@ export class WateringProjectCard extends LitElement {
       flex: none;
     }
 
-    .plant-row[data-status="dry"] .dot {
+    [data-status="dry"] .dot {
       background: var(--error-color, #db4437);
     }
 
-    .plant-row[data-status="suspect_battery"] .dot {
+    [data-status="suspect_battery"] .dot {
       background: var(--warning-color, #ff9800);
     }
 
-    .plant-row[data-status="no_data"] .dot {
+    [data-status="no_data"] .dot {
       background: var(--disabled-text-color, #9e9e9e);
     }
 
@@ -669,6 +740,84 @@ export class WateringProjectCard extends LitElement {
       margin-left: auto;
       font-variant-numeric: tabular-nums;
       color: var(--secondary-text-color);
+    }
+
+    /* Card view: a responsive grid per room. The minimum cell width decides how
+       many columns fit, so a wide monitor gets three or four and a narrow window
+       collapses to one without media queries. */
+    .plant-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 8px;
+      align-items: start;
+      margin-bottom: 8px;
+    }
+
+    .plant-card {
+      border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .plant-card-button {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 0;
+      background: none;
+      color: var(--primary-text-color);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .plant-card-button:hover {
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.04));
+    }
+
+    .plant-card-button:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+
+    .plant-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .plant-card-values {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .plant-card .moisture {
+      margin-left: 0;
+      color: var(--primary-text-color);
+      font-size: 1.05rem;
+    }
+
+    .plant-card .battery {
+      font-variant-numeric: tabular-nums;
+      color: var(--secondary-text-color);
+      font-size: 0.85rem;
+    }
+
+    .plant-card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .plant-card .details {
+      margin: 0 12px 10px;
     }
 
     .badge {

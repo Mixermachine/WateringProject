@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 
-import type { HomeAssistantLike } from "./types";
+import type { HomeAssistantLike, ViewMode } from "./types";
 
 /**
  * Sidebar panel wrapper.
@@ -10,16 +10,25 @@ import type { HomeAssistantLike } from "./types";
  * decision still comes from the integration over the websocket subscription.
  *
  * The panel adds the top app bar Home Assistant's own subpages carry: a back
- * button on the left and the page title. The card is also usable on a dashboard,
- * where that chrome would be wrong, so it stays in this wrapper.
+ * button on the left, the page title, and the list/card view switch. The card is
+ * also usable on a dashboard, where that chrome would be wrong, so it stays in
+ * this wrapper; the card itself only obeys the `view` property.
  */
 export const PANEL_TYPE = "watering-project-panel";
 export const PANEL_TITLE = "Watering Project";
 
+/** Remembered per browser, next to the card's own collapse state. */
+const VIEW_STORAGE_KEY = "watering-project:view";
+
 export class WateringProjectPanel extends LitElement {
-  static override properties = { hass: { attribute: false } };
+  static override properties = {
+    hass: { attribute: false },
+    _view: { state: true },
+  };
 
   declare hass?: HomeAssistantLike;
+
+  private _view: ViewMode = "list";
 
   static override styles = css`
     :host {
@@ -78,6 +87,35 @@ export class WateringProjectPanel extends LitElement {
       white-space: nowrap;
     }
 
+    .view-toggle {
+      display: inline-flex;
+      flex: none;
+      margin-left: auto;
+      border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .view-button {
+      padding: 4px 12px;
+      border: none;
+      background: none;
+      color: var(--secondary-text-color);
+      font: inherit;
+      font-size: var(--ha-font-size-s, 0.875rem);
+      cursor: pointer;
+    }
+
+    .view-button[aria-pressed="true"] {
+      background: var(--primary-color);
+      color: var(--text-primary-color, #fff);
+    }
+
+    .view-button:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: -2px;
+    }
+
     .content {
       height: calc(100% - var(--header-height, 56px));
       overflow: auto;
@@ -88,6 +126,11 @@ export class WateringProjectPanel extends LitElement {
     }
   `;
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._view = this._storedView();
+  }
+
   protected override render() {
     return html`
       <header class="toolbar">
@@ -97,11 +140,52 @@ export class WateringProjectPanel extends LitElement {
           </svg>
         </button>
         <span class="title">${PANEL_TITLE}</span>
+        <div class="view-toggle" role="group" aria-label="View">
+          <button
+            class="view-button"
+            type="button"
+            data-view="list"
+            aria-pressed=${this._view === "list" ? "true" : "false"}
+            @click=${() => this._setView("list")}
+          >
+            List
+          </button>
+          <button
+            class="view-button"
+            type="button"
+            data-view="cards"
+            aria-pressed=${this._view === "cards" ? "true" : "false"}
+            @click=${() => this._setView("cards")}
+          >
+            Cards
+          </button>
+        </div>
       </header>
       <div class="content">
-        <watering-project-card .hass=${this.hass}></watering-project-card>
+        <watering-project-card .hass=${this.hass} .view=${this._view}></watering-project-card>
       </div>
     `;
+  }
+
+  private _storedView(): ViewMode {
+    try {
+      return window.localStorage.getItem(VIEW_STORAGE_KEY) === "cards" ? "cards" : "list";
+    } catch {
+      // Private mode / disabled storage: the view is a nicety, not a need.
+      return "list";
+    }
+  }
+
+  private _setView(view: ViewMode): void {
+    if (this._view === view) {
+      return;
+    }
+    this._view = view;
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, view);
+    } catch {
+      // Ignore: see _storedView.
+    }
   }
 
   private _back(): void {

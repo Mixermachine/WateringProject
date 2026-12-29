@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PANEL_TITLE, PANEL_TYPE, WateringProjectPanel } from "../src/panel";
+import type { ViewMode } from "../src/types";
 // Importing the card module registers both custom elements, exactly like the
 // single bundle Home Assistant loads from the panel's `module_url`.
 import "../src/watering-project-card";
@@ -13,7 +14,18 @@ function mountPanel(): WateringProjectPanel {
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  window.localStorage.clear();
 });
+
+function cardIn(panel: WateringProjectPanel): { view?: ViewMode } | null {
+  return panel.shadowRoot?.querySelector("watering-project-card") as {
+    view?: ViewMode;
+  } | null;
+}
+
+function viewButton(panel: WateringProjectPanel, view: ViewMode): HTMLButtonElement | null {
+  return panel.shadowRoot?.querySelector<HTMLButtonElement>(`button[data-view="${view}"]`) ?? null;
+}
 
 describe("panel chrome", () => {
   it("renders a top bar with a back button and the page title", async () => {
@@ -43,5 +55,38 @@ describe("panel chrome", () => {
     await panel.updateComplete;
 
     expect(panel.shadowRoot?.querySelector("watering-project-card")).not.toBeNull();
+  });
+
+  it("starts on the list view and hands the choice to the card", async () => {
+    const panel = mountPanel();
+    await panel.updateComplete;
+
+    expect(cardIn(panel)?.view).toBe("list");
+    expect(viewButton(panel, "list")?.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton(panel, "cards")?.getAttribute("aria-pressed")).toBe("false");
+
+    viewButton(panel, "cards")?.click();
+    await panel.updateComplete;
+
+    expect(cardIn(panel)?.view).toBe("cards");
+    expect(viewButton(panel, "cards")?.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton(panel, "list")?.getAttribute("aria-pressed")).toBe("false");
+    expect(window.localStorage.getItem("watering-project:view")).toBe("cards");
+  });
+
+  it("remembers the view across a page load", async () => {
+    window.localStorage.setItem("watering-project:view", "cards");
+
+    const panel = mountPanel();
+    await panel.updateComplete;
+
+    expect(cardIn(panel)?.view).toBe("cards");
+    expect(viewButton(panel, "cards")?.getAttribute("aria-pressed")).toBe("true");
+
+    viewButton(panel, "list")?.click();
+    await panel.updateComplete;
+
+    expect(cardIn(panel)?.view).toBe("list");
+    expect(window.localStorage.getItem("watering-project:view")).toBe("list");
   });
 });

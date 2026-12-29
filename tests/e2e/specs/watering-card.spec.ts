@@ -245,6 +245,46 @@ test("9. a rapid moisture rise is recorded as last watered", async ({ page }) =>
   await expect(watered).not.toHaveText("unknown");
 });
 
+test("10. card view shows moisture and battery and adapts its columns", async ({ page }) => {
+  await openDashboard(page);
+
+  await page.getByRole("button", { name: "Cards" }).click();
+  await expect(section(page, "dry").locator(".plant-grid")).toBeVisible();
+  await expect(card(page).locator(".plant-row")).toHaveCount(0);
+
+  // Name, moisture and battery without unfolding.
+  const ficus = card(page).locator(".plant-card", { hasText: "Ficus" }).first();
+  await expect(ficus.locator(".plant-name")).toHaveText("Ficus");
+  await expect(ficus.locator(".moisture")).toHaveText("42 %");
+  await expect(ficus.locator(".battery")).toHaveText("80 %");
+  await expect(ficus.locator(".details")).toHaveCount(0);
+
+  // Expanding a card reuses the list's details block.
+  await ficus.locator(".plant-card-button").click();
+  await expect(ficus.locator(".details")).toContainText("Last watered");
+
+  // Columns follow the width: repeat(auto-fill, minmax(190px, 1fr)).
+  const grid = section(page, "dry").locator(".plant-grid").first();
+  const columns = async (): Promise<number> =>
+    (await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns)).split(" ").length;
+  expect(await columns()).toBeGreaterThanOrEqual(3);
+  await page.setViewportSize({ width: 480, height: 900 });
+  await expect.poll(columns).toBeLessThan(3);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The choice survives a reload.
+  await page.reload();
+  await expectCardReady(page);
+  await expect(card(page).locator(".plant-card").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cards" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByRole("button", { name: "List" }).click();
+  await expect(card(page).locator(".plant-row").first()).toBeVisible();
+});
+
 async function plantId(page: Page, label: string): Promise<string> {
   const id = await card(page)
     .locator(".plant", { hasText: label })

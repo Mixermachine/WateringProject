@@ -446,6 +446,134 @@ describe("collapse persistence", () => {
   });
 });
 
+describe("card view", () => {
+  it("keeps sections and rooms but lays the plants out as cards", async () => {
+    const { card, element } = await mount(cloneGolden());
+    card.view = "cards";
+    await card.updateComplete;
+
+    expect(queryAll(element, ".plant-row")).toEqual([]);
+    expect(queryAll(element, ".plant-card")).toHaveLength(5);
+    expect(queryAll(element, "[data-section]").map((node) => node.getAttribute("data-section")))
+      .toEqual(["suspect", "dry", "no_data", "healthy"]);
+    // One grid per room: suspect/Kitchen, dry/Bedroom, dry/Kitchen,
+    // no_data/Bedroom, healthy/Unassigned.
+    expect(queryAll(element, ".plant-grid")).toHaveLength(5);
+    expect(queryAll(element, ".room-title").map((node) => node.textContent)).toEqual([
+      "Kitchen",
+      "Bedroom",
+      "Kitchen",
+      "Bedroom",
+      "Unassigned",
+    ]);
+  });
+
+  it("shows name, moisture and battery on the collapsed card", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Ficus",
+      moisture: 42,
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 80, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "42", attributes: {} },
+      "sensor.a_battery": { state: "80", attributes: { unit_of_measurement: "%" } },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    const item = query(element, ".plant-card");
+    expect(item?.querySelector(".plant-name")?.textContent).toBe("Ficus");
+    expect(item?.querySelector(".moisture")?.textContent).toBe("42 %");
+    expect(item?.querySelector(".battery")?.textContent).toBe("80 %");
+    expect(item?.querySelector(".details")).toBeNull();
+    // The status lives on the card button, which is what the dot colour is
+    // keyed on (same as the list row).
+    expect(query(element, ".plant-card-button")?.getAttribute("data-status")).toBe("dry");
+  });
+
+  it("expands a card into the same details as a list row", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Ficus",
+      area_name: "Kitchen",
+      moisture: 42,
+      battery_entity_id: "sensor.a_battery",
+      last_watered: "2026-01-14T08:30:00+00:00",
+      battery: { last_value: 80, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "42", attributes: {} },
+      "sensor.a_battery": { state: "80", attributes: { unit_of_measurement: "%" } },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    const button = query<HTMLButtonElement>(element, ".plant-card-button");
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    button?.click();
+    await card.updateComplete;
+
+    const details = query(element, ".details");
+    expect(details).not.toBeNull();
+    expect(details?.textContent).toContain("Kitchen");
+    expect(details?.textContent).toContain("80 %");
+    const terms = queryAll(element, ".details dt").map((node) => node.textContent);
+    expect(terms).toContain("Last watered");
+    expect(query(element, ".plant-card-button")?.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("omits the battery value for a plant without a battery sensor", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Cactus",
+      battery_entity_id: null,
+      moisture: 91,
+    });
+    const { card, element } = await mount(payload([plant]));
+    card.view = "cards";
+    await card.updateComplete;
+
+    expect(query(element, ".plant-card .battery")).toBeNull();
+    expect(query(element, ".plant-card .moisture")?.textContent).toBe("91 %");
+  });
+
+  it("keeps the low battery badge on the collapsed card", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Monstera",
+      moisture: 12,
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 0, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "12", attributes: {} },
+      "sensor.a_battery": { state: "0", attributes: { unit_of_measurement: "%" } },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(queryAll(element, ".plant-card .badge").map((node) => node.textContent)).toEqual([
+      "low battery",
+    ]);
+  });
+
+  it("leaves the list rendering as the default", async () => {
+    const { element } = await mount(cloneGolden());
+
+    expect(queryAll(element, ".plant-grid")).toEqual([]);
+    expect(queryAll(element, ".plant-card")).toEqual([]);
+    expect(queryAll(element, ".plant-row")).toHaveLength(5);
+  });
+});
+
 describe("connection states", () => {
   it("shows a loading row until the first payload arrives", async () => {
     const card = document.createElement(CARD_TAG) as WateringProjectCard;

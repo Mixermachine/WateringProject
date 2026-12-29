@@ -22,6 +22,12 @@ export const EXPECTED_SCHEMA = 2;
 
 export type PlantStatus = "suspect_battery" | "no_data" | "dry" | "healthy";
 
+/**
+ * How the plants are laid out. The panel switches and remembers it; a dashboard
+ * card left alone renders the list.
+ */
+export type ViewMode = "list" | "cards";
+
 export interface BatteryInfo {
   last_value: number | null;
   last_seen: string | null;

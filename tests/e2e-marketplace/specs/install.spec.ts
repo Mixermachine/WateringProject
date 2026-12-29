@@ -167,6 +167,14 @@ test("installs the published Watering Project release through the Marketplace", 
     await expect(card.locator("[data-section='healthy']")).toContainText("Cactus");
     await expect(card.locator("[data-section='healthy']")).not.toContainText("Ficus");
 
+    // The view switch: cards show moisture and battery without unfolding, and
+    // the list comes back.
+    await page.getByRole("button", { name: "Cards" }).click();
+    await expect(card.locator(".plant-card").first()).toBeVisible();
+    await expect(card.locator(".plant-row")).toHaveCount(0);
+    await page.getByRole("button", { name: "List" }).click();
+    await expect(card.locator(".plant-row").first()).toBeVisible();
+
     await page.screenshot({ path: "test-results/panel-view.png", fullPage: true });
 
     page.off("pageerror", onPageError);
