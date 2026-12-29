@@ -699,6 +699,76 @@ describe("card view", () => {
     expect(queryAll(element, ".plant-grid")).toEqual([]);
   });
 
+  it("keeps an expanded plant open across a view switch", async () => {
+    const { card, element } = await mount(cloneGolden());
+    const rowFor = (label: string) =>
+      queryAll<HTMLButtonElement>(element, ".plant-row").find(
+        (row) => row.querySelector(".plant-name")?.textContent === label,
+      );
+    const cardFor = (label: string) =>
+      queryAll<HTMLElement>(element, ".plant-card").find(
+        (item) => item.querySelector(".plant-name")?.textContent === label,
+      );
+
+    rowFor("Ficus")?.click();
+    await card.updateComplete;
+    expect(rowFor("Ficus")?.getAttribute("aria-expanded")).toBe("true");
+
+    card.view = "cards";
+    await card.updateComplete;
+    expect(
+      cardFor("Ficus")?.querySelector(".plant-card-button")?.getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(cardFor("Ficus")?.querySelector(".details")).not.toBeNull();
+    expect(cardFor("Cactus")?.querySelector(".details")).toBeNull();
+
+    card.view = "list";
+    await card.updateComplete;
+    expect(rowFor("Ficus")?.getAttribute("aria-expanded")).toBe("true");
+    expect(rowFor("Cactus")?.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps a collapsed section collapsed when switching views", async () => {
+    const { card, element } = await mount(cloneGolden());
+    const body = () => query(element, '[data-section="dry"] .section-body');
+    expect(body()?.hasAttribute("hidden")).toBe(false);
+
+    query<HTMLButtonElement>(element, '[data-section="dry"] .section-header')?.click();
+    await card.updateComplete;
+    expect(body()?.hasAttribute("hidden")).toBe(true);
+
+    card.view = "cards";
+    await card.updateComplete;
+    expect(body()?.hasAttribute("hidden")).toBe(true);
+
+    card.view = "list";
+    await card.updateComplete;
+    expect(body()?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("updates the card grid live when a new payload arrives", async () => {
+    const hass = makeHass({ "sensor.plant_moisture": { state: "20", attributes: {} } });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([makePlant({ plant_id: "a", label: "A", moisture: 20, status: "dry" })]));
+    await card.updateComplete;
+    expect(query(element, '[data-section="dry"] .plant-card .plant-name')?.textContent).toBe("A");
+    expect(query(element, '[data-section="healthy"] .plant-card')).toBeNull();
+
+    push(
+      hass,
+      payload([
+        makePlant({ plant_id: "a", label: "A", moisture: 90, status: "healthy", needs_water: false }),
+      ]),
+    );
+    await card.updateComplete;
+
+    expect(query(element, '[data-section="healthy"] .plant-card .plant-name')?.textContent).toBe(
+      "A",
+    );
+    expect(query(element, '[data-section="dry"] .plant-card')).toBeNull();
+  });
+
   it("ignores the panel's stored view when used as a dashboard card", async () => {
     window.localStorage.setItem("watering-project:view", "cards");
     const { element } = await mount(cloneGolden());

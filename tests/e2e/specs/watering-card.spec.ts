@@ -303,7 +303,20 @@ test("10. card view shows moisture and battery and adapts its columns", async ({
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect.poll(columns).toBeGreaterThanOrEqual(4);
 
-  // The choice survives a reload.
+  // Switching views keeps the open plant open in the other layout.
+  await toggle("List").click();
+  await expect(card(page).locator(".plant-row").first()).toBeVisible();
+  await expect(card(page).locator(".plant-card")).toHaveCount(0);
+  await expect(card(page).locator(".plant-grid")).toHaveCount(0);
+  await expect(toggle("List")).toHaveAttribute("aria-pressed", "true");
+  const ficusRow = card(page).locator(".plant", { hasText: "Ficus" }).first().locator(".plant-row");
+  await expect(ficusRow).toHaveAttribute("aria-expanded", "true");
+  await toggle("Cards").click();
+  await expect(
+    card(page).locator(".plant-card", { hasText: "Ficus" }).first().locator(".plant-card-button"),
+  ).toHaveAttribute("aria-expanded", "true");
+
+  // The choice survives a reload; the open row does not (it is view state).
   await page.reload();
   await expectCardReady(page);
   await expect(card(page).locator(".plant-card").first()).toBeVisible();
@@ -311,12 +324,9 @@ test("10. card view shows moisture and battery and adapts its columns", async ({
     "aria-pressed",
     "true",
   );
-
   await toggle("List").click();
   await expect(card(page).locator(".plant-row").first()).toBeVisible();
-  await expect(card(page).locator(".plant-card")).toHaveCount(0);
-  await expect(card(page).locator(".plant-grid")).toHaveCount(0);
-  await expect(toggle("List")).toHaveAttribute("aria-pressed", "true");
+  await expect(ficusRow).toHaveAttribute("aria-expanded", "false");
 });
 
 async function plantId(page: Page, label: string): Promise<string> {
