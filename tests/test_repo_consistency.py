@@ -32,7 +32,6 @@ def test_manifest_identity() -> None:
     manifest = _manifest()
 
     assert manifest["domain"] == DOMAIN
-    assert manifest["version"] == _frontend_version()
     assert manifest["config_flow"] is True
     assert set(manifest["dependencies"]) == {
         "frontend",
@@ -43,14 +42,23 @@ def test_manifest_identity() -> None:
     assert manifest["requirements"] == []
 
 
-def _frontend_version() -> str:
-    """The card is versioned with the integration; the bundle must say so."""
-    return _manifest()["version"]
-
-
 def test_version_const_matches_the_manifest() -> None:
     """The panel's cache-busting `?v=` comes from the code, not from a doc snippet."""
     assert VERSION == _manifest()["version"]
+
+
+def test_frontend_package_carries_the_integration_version() -> None:
+    """package.json and both package-lock entries mirror manifest.json.
+
+    The earlier version of this check compared the manifest with itself, so a
+    stale package.json or lockfile would have passed.
+    """
+    package = json.loads((ROOT / "frontend" / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((ROOT / "frontend" / "package-lock.json").read_text(encoding="utf-8"))
+
+    assert package["version"] == VERSION
+    assert lock["version"] == VERSION
+    assert lock["packages"][""]["version"] == VERSION
 
 
 def test_hacs_floor_matches_runtime_gate() -> None:

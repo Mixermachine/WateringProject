@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 
-import type { HomeAssistantLike, ViewMode } from "./types";
+import { STORAGE_PREFIX, type HomeAssistantLike, type ViewMode } from "./types";
 
 /**
  * Sidebar panel wrapper.
@@ -18,7 +18,7 @@ export const PANEL_TYPE = "watering-project-panel";
 export const PANEL_TITLE = "Watering Project";
 
 /** Remembered per browser, next to the card's own collapse state. */
-const VIEW_STORAGE_KEY = "watering-project:view";
+const VIEW_STORAGE_KEY = `${STORAGE_PREFIX}view`;
 
 export class WateringProjectPanel extends LitElement {
   static override properties = {
@@ -28,6 +28,10 @@ export class WateringProjectPanel extends LitElement {
 
   declare hass?: HomeAssistantLike;
 
+  // A plain field on a reactive property only works because tsconfig has
+  // `useDefineForClassFields: false`: the initialiser goes through Lit's
+  // prototype accessor. With that flag on it would become an own data property
+  // that shadows the accessor and the view would stop re-rendering.
   private _view: ViewMode = "list";
 
   static override styles = css`
@@ -69,7 +73,7 @@ export class WateringProjectPanel extends LitElement {
     }
 
     .back:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--primary-color, #03a9f4);
       outline-offset: -2px;
     }
 
@@ -97,7 +101,7 @@ export class WateringProjectPanel extends LitElement {
     }
 
     .view-button {
-      padding: 4px 12px;
+      padding: 6px 14px;
       border: none;
       background: none;
       color: var(--secondary-text-color);
@@ -106,13 +110,25 @@ export class WateringProjectPanel extends LitElement {
       cursor: pointer;
     }
 
-    .view-button[aria-pressed="true"] {
-      background: var(--primary-color);
-      color: var(--text-primary-color, #fff);
+    .view-button:hover {
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.04));
+      color: var(--primary-text-color);
     }
 
+    /* The pressed state is text + fill + accent bar, not white-on-primary:
+       HA's light theme primary (#03a9f4) with white text is ~2.6:1, under AA,
+       and this is the only control in the panel carrying mode state. */
+    .view-button[aria-pressed="true"] {
+      background: var(--secondary-background-color, rgba(0, 0, 0, 0.08));
+      color: var(--primary-text-color);
+      font-weight: 600;
+      box-shadow: inset 0 -2px 0 var(--primary-color, #03a9f4);
+    }
+
+    /* Dark on light / light on dark in both themes; the ring sits inside the
+       button because .view-toggle clips anything outside its rounded box. */
     .view-button:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--primary-text-color, #212121);
       outline-offset: -2px;
     }
 
@@ -140,7 +156,7 @@ export class WateringProjectPanel extends LitElement {
           </svg>
         </button>
         <span class="title">${PANEL_TITLE}</span>
-        <div class="view-toggle" role="group" aria-label="View">
+        <div class="view-toggle" role="group" aria-label="View mode">
           <button
             class="view-button"
             type="button"

@@ -20,6 +20,9 @@
 export const MIN_SUPPORTED_SCHEMA = 1;
 export const EXPECTED_SCHEMA = 2;
 
+/** localStorage namespace shared by the panel (view) and the card (collapse). */
+export const STORAGE_PREFIX = "watering-project:";
+
 export type PlantStatus = "suspect_battery" | "no_data" | "dry" | "healthy";
 
 /**

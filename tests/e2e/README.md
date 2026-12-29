@@ -23,7 +23,7 @@ npx playwright test
 - `harness/state.ts` exposes the baseline reset (plant values, options, aging) and
   the browser bootstrap: seeds `localStorage["hassTokens"]` before the first
   navigation.
-- `specs/watering-card.spec.ts` holds the eight scenarios. They are **not** serial:
+- `specs/watering-card.spec.ts` holds the eleven scenarios. They are **not** serial:
   each one resets what it touches first, so a failure does not skip the rest.
 
 ## Gotchas that cost time

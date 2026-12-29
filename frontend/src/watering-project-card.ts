@@ -18,6 +18,7 @@ import { PANEL_TYPE, WateringProjectPanel } from "./panel";
 import {
   EXPECTED_SCHEMA,
   MIN_SUPPORTED_SCHEMA,
+  STORAGE_PREFIX,
   type CardConfig,
   type ConnectionState,
   type HassEntityState,
@@ -29,7 +30,6 @@ import {
 
 export const CARD_TYPE = "watering-project-card";
 export const SUBSCRIBE_TYPE = "watering_project/subscribe";
-const STORAGE_PREFIX = "watering-project:";
 
 let uidCounter = 0;
 
@@ -91,7 +91,11 @@ export class WateringProjectCard extends LitElement {
     view: { attribute: false },
   };
 
-  /** Layout: the panel sets it; a dashboard card keeps the list default. */
+  /**
+   * Layout: the panel sets it; a dashboard card keeps the list default. The
+   * expanded set is shared by both views on purpose — a plant you opened stays
+   * open when you flip between list and cards.
+   */
   view: ViewMode = "list";
 
   private _config?: CardConfig;
@@ -465,6 +469,12 @@ export class WateringProjectCard extends LitElement {
     `;
   }
 
+  private _detailsId(plant: PlantRecord): string {
+    // plant_id is a device id in practice, but the fallback is an entity id, so
+    // the id must be sanitised before it goes into an attribute.
+    return `${this._uid}-details-${plant.plant_id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  }
+
   private _plantFlags(plant: PlantRecord): PlantFlags {
     const states = this._hassValue?.states ?? {};
     const batteryState = plant.battery_entity_id === null
@@ -511,7 +521,7 @@ export class WateringProjectCard extends LitElement {
 
   private _renderDetails(plant: PlantRecord, flags: PlantFlags): TemplateResult {
     return html`
-      <dl class="details">
+      <dl class="details" id=${this._detailsId(plant)}>
         <dt>Room</dt>
         <dd>${areaLabel(plant)}</dd>
         <dt>Temperature</dt>
@@ -548,12 +558,14 @@ export class WateringProjectCard extends LitElement {
         <button
           class="plant-row"
           aria-expanded=${expanded ? "true" : "false"}
+          aria-controls=${expanded ? this._detailsId(plant) : nothing}
           data-status=${plant.status}
           @click=${() => this._togglePlant(plant)}
         >
           <span class="dot" aria-hidden="true"></span>
           <span class="plant-name">${plant.label}</span>
           ${this._renderBadges(flags)}
+          <span class="sr-only">Moisture</span>
           <span class="moisture">${formatMoisture(flags.moisture)}</span>
         </button>
         ${expanded ? this._renderDetails(plant, flags) : nothing}
@@ -570,6 +582,7 @@ export class WateringProjectCard extends LitElement {
         <button
           class="plant-card-button"
           aria-expanded=${expanded ? "true" : "false"}
+          aria-controls=${expanded ? this._detailsId(plant) : nothing}
           data-status=${plant.status}
           @click=${() => this._togglePlant(plant)}
         >
@@ -578,12 +591,14 @@ export class WateringProjectCard extends LitElement {
             <span class="plant-name">${plant.label}</span>
           </span>
           <span class="plant-card-values">
+            <span class="sr-only">Moisture</span>
             <span class="moisture">${formatMoisture(flags.moisture)}</span>
             ${plant.battery_entity_id === null
               ? nothing
-              : html`<span class="battery" title="Battery"
-                  >${formatStateValue(flags.batteryState)}</span
-                >`}
+              : html`<span class="sr-only">Battery</span
+                  ><span class="battery" title="Battery"
+                    >${formatStateValue(flags.batteryState)}</span
+                  >`}
           </span>
           ${flags.hasBadges
             ? html`<span class="plant-card-badges">${this._renderBadges(flags)}</span>`
@@ -742,9 +757,10 @@ export class WateringProjectCard extends LitElement {
       color: var(--secondary-text-color);
     }
 
-    /* Card view: a responsive grid per room. The minimum cell width decides how
-       many columns fit, so a wide monitor gets three or four and a narrow window
-       collapses to one without media queries. */
+    /* Card view: a responsive grid per room. The 190 px minimum cell width
+       decides how many columns fit (measured: 5 at a 1280 px viewport with the
+       default 256 px sidebar, 3 at 900/700 px, 2 at 480 px), so the layout adapts
+       without media queries. */
     .plant-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -780,7 +796,7 @@ export class WateringProjectCard extends LitElement {
     }
 
     .plant-card-button:focus-visible {
-      outline: 2px solid var(--primary-color);
+      outline: 2px solid var(--primary-color, #03a9f4);
       outline-offset: -2px;
     }
 
@@ -818,6 +834,26 @@ export class WateringProjectCard extends LitElement {
 
     .plant-card .details {
       margin: 0 12px 10px;
+    }
+
+    /* A 190 px cell leaves little room for the value column: a long room name or
+       timestamp must wrap instead of being clipped by the card's overflow. */
+    .plant-card .details dd {
+      overflow-wrap: anywhere;
+    }
+
+    /* Transient/hidden helper. Used for the value labels (Moisture / Battery) so
+       the button's accessible name is not two unlabeled numbers. */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .badge {

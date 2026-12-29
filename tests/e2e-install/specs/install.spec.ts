@@ -230,13 +230,15 @@ test("installs the published Watering Project release through the HACS UI", asyn
     await expect(card.locator("[data-section='healthy']")).toContainText("Cactus");
     await expect(card.locator("[data-section='healthy']")).not.toContainText("Ficus");
 
-    // The view switch: cards show moisture and battery without unfolding, and
-    // the list comes back.
-    await page.getByRole("button", { name: "Cards" }).click();
+    // The view switch is wired up in an installed instance: Cards swaps the list
+    // for the card grid (the per-card detail assertions live in the e2e lane) and
+    // List brings the rows back.
+    await panel.getByRole("button", { name: "Cards", exact: true }).click();
     await expect(card.locator(".plant-card").first()).toBeVisible();
     await expect(card.locator(".plant-row")).toHaveCount(0);
-    await page.getByRole("button", { name: "List" }).click();
+    await panel.getByRole("button", { name: "List", exact: true }).click();
     await expect(card.locator(".plant-row").first()).toBeVisible();
+    await expect(card.locator(".plant-card")).toHaveCount(0);
 
     await page.screenshot({ path: "test-results/panel-view.png", fullPage: true });
 

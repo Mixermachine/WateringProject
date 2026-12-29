@@ -572,6 +572,140 @@ describe("card view", () => {
     expect(queryAll(element, ".plant-card")).toEqual([]);
     expect(queryAll(element, ".plant-row")).toHaveLength(5);
   });
+
+  it("keeps the room -> section mapping and the moisture order inside a room", async () => {
+    const plants = [
+      makePlant({ plant_id: "a", label: "Wet", area_name: "Kitchen", moisture: 60, status: "dry" }),
+      makePlant({ plant_id: "b", label: "Dry", area_name: "Kitchen", moisture: 20, status: "dry" }),
+      makePlant({ plant_id: "c", label: "Bed", area_name: "Bedroom", moisture: 40, status: "dry" }),
+      makePlant({ plant_id: "d", label: "Fine", area_name: "Kitchen", moisture: 90, status: "healthy" }),
+    ];
+    const { card, element } = await mount(payload(plants));
+    card.view = "cards";
+    await card.updateComplete;
+
+    const drySection = query<HTMLElement>(element, '[data-section="dry"]');
+    const healthySection = query<HTMLElement>(element, '[data-section="healthy"]');
+    expect(drySection).not.toBeNull();
+    expect(healthySection).not.toBeNull();
+
+    // Rooms in the dry section, each with its own grid, in moisture order.
+    const rooms = Array.from(drySection?.querySelectorAll(".room") ?? []).map((room) => ({
+      title: room.querySelector(".room-title")?.textContent,
+      names: Array.from(room.querySelectorAll(".plant-card .plant-name")).map(
+        (node) => node.textContent,
+      ),
+    }));
+    expect(rooms).toEqual([
+      { title: "Bedroom", names: ["Bed"] },
+      { title: "Kitchen", names: ["Dry", "Wet"] },
+    ]);
+    // The healthy plant is a card in the healthy section, not in the dry grid.
+    expect(healthySection?.querySelectorAll(".plant-card")).toHaveLength(1);
+    expect(healthySection?.querySelector(".plant-name")?.textContent).toBe("Fine");
+  });
+
+  it("shows temp?/batt? badges and a dash battery on a card with dead entities", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Basil",
+      battery_entity_id: "sensor.a_battery",
+      temperature_entity_id: "sensor.a_temperature",
+      battery: { last_value: 64, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "40", attributes: {} },
+      "sensor.a_battery": { state: "unavailable", attributes: {} },
+      "sensor.a_temperature": { state: "unknown", attributes: {} },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(queryAll(element, ".plant-card .badge").map((node) => node.textContent)).toEqual([
+      "temp?",
+      "batt?",
+    ]);
+    // The battery entity exists but does not report: the value slot shows a dash.
+    expect(query(element, ".plant-card .battery")?.textContent).toBe("—");
+  });
+
+  it("does not render an empty badge container on a plain card", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Cactus",
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 80, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "91", attributes: {} },
+      "sensor.a_battery": { state: "80", attributes: { unit_of_measurement: "%" } },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(query(element, ".plant-card-badges")).toBeNull();
+  });
+
+  it("labels the values and ties an open card to its details block", async () => {
+    const plant = makePlant({
+      plant_id: "a",
+      label: "Ficus",
+      moisture: 42,
+      battery_entity_id: "sensor.a_battery",
+      battery: { last_value: 80, last_seen: "2026-01-15T10:00:00+00:00", never_reported: false },
+    });
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "42", attributes: {} },
+      "sensor.a_battery": { state: "80", attributes: { unit_of_measurement: "%" } },
+    });
+    const { card, element } = await mount(hass);
+    card.view = "cards";
+    push(hass, payload([plant]));
+    await card.updateComplete;
+
+    expect(queryAll(element, ".plant-card .sr-only").map((node) => node.textContent)).toEqual([
+      "Moisture",
+      "Battery",
+    ]);
+    const button = query<HTMLButtonElement>(element, ".plant-card-button");
+    expect(button?.getAttribute("aria-controls")).toBeNull();
+    button?.click();
+    await card.updateComplete;
+
+    const details = query(element, ".details");
+    expect(details?.id).toBeTruthy();
+    expect(query(element, ".plant-card-button")?.getAttribute("aria-controls")).toBe(details?.id);
+  });
+
+  it("does not resubscribe when the view changes", async () => {
+    const hass = makeHass({
+      "sensor.plant_moisture": { state: "42", attributes: {} },
+    });
+    const { card, element } = await mount(hass);
+    push(hass, payload([makePlant({ plant_id: "a", label: "A", moisture: 42 })]));
+    await card.updateComplete;
+    const before = hass.fake.subscribes;
+
+    card.view = "cards";
+    await card.updateComplete;
+    card.view = "list";
+    await card.updateComplete;
+
+    expect(hass.fake.subscribes).toBe(before);
+    expect(queryAll(element, ".plant-grid")).toEqual([]);
+  });
+
+  it("ignores the panel's stored view when used as a dashboard card", async () => {
+    window.localStorage.setItem("watering-project:view", "cards");
+    const { element } = await mount(cloneGolden());
+
+    expect(queryAll(element, ".plant-card")).toEqual([]);
+    expect(queryAll(element, ".plant-row")).toHaveLength(5);
+  });
 });
 
 describe("connection states", () => {

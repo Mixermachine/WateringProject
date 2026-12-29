@@ -16,7 +16,7 @@ HACS no longer runs on 2026.11 and newer; the built-in **Marketplace** replaced 
    ("I understand the risks and agree" → Continue) — nothing can be installed before that.
 2. Top-right **Add from link** → `https://github.com/Mixermachine/WateringProject` →
    **Add** (the project is not in the Marketplace's curated catalog yet).
-3. Open **Watering Project** → **Install** → confirm. Wait for *Version v0.2.0 installed*.
+3. Open **Watering Project** → **Install** → confirm. Wait for *Version v0.3.1 installed*.
 4. Click **Set up** (or *Settings → Devices & services → Add integration → Watering
    Project*) and confirm the dialog. No restart is needed.
 
@@ -120,7 +120,7 @@ dashboard, no YAML.
 
 Optional, and the only case that needs a resource: **Settings → Dashboards → ⋮ →
 Resources → Add** → paste
-`/watering_project/watering-project-card.js?v=0.3.0` (Home Assistant 2026.10 asks
+`/watering_project/watering-project-card.js?v=0.3.1` (Home Assistant 2026.10 asks
 for no type; older versions offered "JavaScript Module"). Then **Add card** →
 *Watering Project*. Without a resource the card is not in the picker, but the
 sidebar tab works regardless.

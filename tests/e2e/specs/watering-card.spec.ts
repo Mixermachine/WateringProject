@@ -248,42 +248,75 @@ test("9. a rapid moisture rise is recorded as last watered", async ({ page }) =>
 test("10. card view shows moisture and battery and adapts its columns", async ({ page }) => {
   await openDashboard(page);
 
-  await page.getByRole("button", { name: "Cards" }).click();
+  // Scope the switch to the panel and match the label exactly: "List" is a word
+  // any other button on the page could contain.
+  const panel = page.locator("watering-project-panel");
+  const toggle = (name: "List" | "Cards") =>
+    panel.getByRole("button", { name, exact: true });
+
+  await toggle("Cards").click();
+  await expect(toggle("Cards")).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle("List")).toHaveAttribute("aria-pressed", "false");
   // One grid per room: the dry section has a Bedroom and a Kitchen grid.
-  await expect(section(page, "dry").locator(".plant-grid").first()).toBeVisible();
+  await expect(section(page, "dry").locator(".plant-grid")).toHaveCount(2);
   await expect(card(page).locator(".plant-row")).toHaveCount(0);
 
-  // Name, moisture and battery without unfolding.
+  // Ordering inside a room is unchanged: the drier Kitchen plant comes first.
+  await expect(
+    section(page, "dry").locator(".plant-grid").last().locator(".plant-name"),
+  ).toHaveText(["Monstera", "Ficus"]);
+
+  // Name, moisture and battery without unfolding, and the status dot carries the
+  // same colour as the list row (kept in sync by the [data-status] selector).
   const ficus = card(page).locator(".plant-card", { hasText: "Ficus" }).first();
   await expect(ficus.locator(".plant-name")).toHaveText("Ficus");
   await expect(ficus.locator(".moisture")).toHaveText("42 %");
   await expect(ficus.locator(".battery")).toHaveText("80 %");
+  await expect(ficus.locator(".dot")).toHaveCSS("background-color", "rgb(219, 68, 55)");
   await expect(ficus.locator(".details")).toHaveCount(0);
+  await expect(ficus.locator(".plant-card-button")).toHaveAccessibleName(
+    /Ficus.*Moisture.*42 %.*Battery.*80 %/,
+  );
 
-  // Expanding a card reuses the list's details block.
+  // Expanding a card reuses the list's details block and ties the button to it.
   await ficus.locator(".plant-card-button").click();
   await expect(ficus.locator(".details")).toContainText("Last watered");
+  await expect(ficus.locator(".details dt")).toHaveText([
+    "Room",
+    "Temperature",
+    "Battery",
+    "Last reported",
+    "Last watered",
+  ]);
+  const detailsId = await ficus.locator(".details").getAttribute("id");
+  expect(detailsId).toBeTruthy();
+  await expect(ficus.locator(".plant-card-button")).toHaveAttribute("aria-controls", detailsId!);
 
-  // Columns follow the width: repeat(auto-fill, minmax(190px, 1fr)).
+  // Columns follow the width: repeat(auto-fill, minmax(190px, 1fr)). 1280 px with
+  // the default 256 px sidebar measured 5 columns, 480 px measured 2.
   const grid = section(page, "dry").locator(".plant-grid").first();
   const columns = async (): Promise<number> =>
     (await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns)).split(" ").length;
-  expect(await columns()).toBeGreaterThanOrEqual(3);
+  expect(await columns()).toBeGreaterThanOrEqual(4);
   await page.setViewportSize({ width: 480, height: 900 });
-  await expect.poll(columns).toBeLessThan(3);
+  await expect.poll(columns).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(columns).toBeGreaterThanOrEqual(4);
 
   // The choice survives a reload.
   await page.reload();
   await expectCardReady(page);
   await expect(card(page).locator(".plant-card").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cards" })).toHaveAttribute(
+  await expect(panel.getByRole("button", { name: "Cards", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
 
-  await page.getByRole("button", { name: "List" }).click();
+  await toggle("List").click();
   await expect(card(page).locator(".plant-row").first()).toBeVisible();
+  await expect(card(page).locator(".plant-card")).toHaveCount(0);
+  await expect(card(page).locator(".plant-grid")).toHaveCount(0);
+  await expect(toggle("List")).toHaveAttribute("aria-pressed", "true");
 });
 
 async function plantId(page: Page, label: string): Promise<string> {

@@ -481,9 +481,10 @@ Four sections, driven purely by server `status`:
 - View switch: **List** (default) and **Cards** in the panel's top bar, remembered per browser
   in `localStorage` (`watering-project:view`). The panel sets the card's `view` property; a card
   added to a dashboard keeps the list.
-- Card view: same sections, rooms and ordering, but one responsive grid per room
-  (`repeat(auto-fill, minmax(190px, 1fr))` — five columns at 1280 px, two at 480 px, no media
-  queries). A collapsed card shows the status dot, the plant name, the moisture and the battery
+- Card view: same sections, rooms and ordering (including moisture order inside a room), but
+  one responsive grid per room (`repeat(auto-fill, minmax(190px, 1fr))`, no media queries). In
+  the e2e container 1280 px with the default 256 px sidebar measures 5 columns and 480 px
+  measures 2; the scenario asserts at least 4 and at most 2 respectively. A collapsed card shows the status dot, the plant name, the moisture and the battery
   value (omitted when the plant has no battery sensor), plus the same badges; the dot colour is
   keyed on `data-status` on the card button, like the list row. Expanding a card renders the
   same details block as the list.
@@ -500,8 +501,9 @@ Four sections, driven purely by server `status`:
   memo (it changes on no-op reports).
 - States: connecting, `not_loaded` (error row + retry), schema mismatch, empty (pointer to
   options). The empty state supersedes "always shown" for section 2.
-- Collapse state: `localStorage["watering-project:" + (id || "default") + ":collapsed"]` in
-  try/catch; no persistence without `id`.
+- Collapse state: `localStorage["watering-project:" + id + ":collapsed"]` in try/catch. The
+  sidebar card is mounted without a Lovelace config, so it uses the id `panel`; a dashboard
+  card needs an explicit `id`, and without one nothing is persisted.
 - Theming: HA CSS variables only. Sections expose `aria-expanded`, keyboard operable.
 - English-only strings in v1, hardcoded.
 
@@ -550,7 +552,7 @@ await panel_custom.async_register_panel(
   runtime by raising `ConfigEntryError` with a readable message. The manifest schema has no
   minimum-version key, so the floor is not duplicated there.
 - `manifest.json`: `"dependencies": ["frontend", "http", "panel_custom", "websocket_api"]`,
-  `"version": "0.2.0"`,
+  `"version": "0.3.1"`,
   `"documentation": "https://github.com/Mixermachine/WateringProject#readme"`,
   `"issue_tracker": "https://github.com/Mixermachine/WateringProject/issues"`,
   `"iot_class": "local_polling"`, `"integration_type": "hub"`.
@@ -631,7 +633,7 @@ rendered as a mismatch row rather than a blank card.
 
 ### Distribution status
 
-- Public repository with GitHub releases (`v0.2.0`); `hacs.json` + manifest metadata are what
+- Public repository with GitHub releases (latest `v0.3.1`); `hacs.json` + manifest metadata are what
   both installers read.
 - **Marketplace** (2026.11+): add from link, install, *Set up* — covered by
   `tests/e2e-marketplace` on Home Assistant 2026.12.3.
@@ -750,7 +752,7 @@ design; that is the cost of the single-leg floor.
 
 ### L3 — card (Vitest + jsdom, golden fixture) — implemented
 
-36 tests in `frontend/`: section placement per `status`, ordering (rooms, moisture, `null`
+70 tests in `frontend/`: section placement per `status`, ordering (rooms, moisture, `null`
 last, `Unassigned` last), collapse round-trip with and without `id`, expanded rows, badges,
 excluded footer, loading/`not_loaded`/schema-mismatch/empty states, and the update budget —
 **1000 unrelated state updates → zero re-renders**; **200 plants: initial render < 300 ms,
@@ -900,12 +902,12 @@ npx playwright test
 
 Lint/format: `ruff check` + `ruff format` (Python), `eslint` + `prettier` (TS), pre-commit.
 
-Status: 199 Python tests, 61 Vitest tests and 11 Playwright scenarios green on
+Status: 200 Python tests, 70 Vitest tests and 11 Playwright scenarios green on
 HA 2026.10.2 / Python 3.14 (classification,
 discovery, battery tracker, verdict history, evaluation pipeline, entities, config/options
 flow, version gate, notification matrix, websocket subscription, diagnostics, static card
-serving, fake-hardware round trip, golden fixture), 61 Vitest tests for the card
-(`cd frontend && npm test`) and 10 Playwright scenarios against a real container
+serving, fake-hardware round trip, golden fixture), 70 Vitest tests for the card
+(`cd frontend && npm test`) and 11 Playwright scenarios against a real container
 (`cd tests/e2e && docker compose up -d && npx playwright test`).
 
 ---
@@ -1015,10 +1017,10 @@ step titles.
      per-connection permission filtering, payload builder + signature, static path,
      diagnostics. **Done.**
 3. **M3 — show**: card (sections, ordering, badges, collapse, states), Vitest + browser mode.
-   Card and Vitest done (36 tests); browser mode moved next to Playwright in M4.
+   Card and Vitest done (70 tests); browser mode moved next to Playwright in M4.
 4. **M4 — prove**: `dev/fake_plants` + notify stub (done, exercised in-process by
-   `tests/test_fake_hardware.py`), docker compose + Playwright (done, 10/10 scenarios)
-   harness, pre-seeded storage fixture, all 8 Playwright scenarios.
+   `tests/test_fake_hardware.py`), docker compose + Playwright (done, 11/11 scenarios)
+   harness, pre-seeded storage fixture, all 11 Playwright scenarios.
 5. **M5 — package**: `hacs.json`, strings/translations, four CI workflows
    (`tests`, `e2e`, `hassfest`, `hacs`), README install + upgrade instructions.
    `hassfest` clean. Tagged `v0.1.0`; `v0.2.0` replaces the manual resource/dashboard
@@ -1047,7 +1049,7 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Aaron Dietz.
 
 ## Status
 
-M0–M5 implemented; the current release is `v0.2.0` (install = add the integration, the
+M0–M5 implemented; the current release is `v0.3.1` (install = add the integration, the
 sidebar tab registers itself). Repository:
 <https://github.com/Mixermachine/WateringProject> (public, branch `main`).
 
@@ -1073,10 +1075,10 @@ Implemented:
   scenarios from L4.
 - **M5** — CI (`tests`, `e2e`, `hassfest`), hassfest clean, install/upgrade docs, tag `v0.1.0`.
 
-165 Python tests in the Linux image (HA 2026.10.2 / Python 3.14) + 43 Vitest tests + 8
+200 Python tests in the Linux image (HA 2026.10.2 / Python 3.14) + 70 Vitest tests + 11
 Playwright scenarios against a real Home Assistant container. `hassfest` reports zero invalid
-integrations. Tags: `v0.1.0`, `v0.2.0`.
+integrations. Tags: `v0.1.0` … `v0.3.1`.
 
-Assumed defaults: MIT license, `manifest.json` version `0.2.0`, plant label from device name,
+Assumed defaults: MIT license, `manifest.json` version mirrors `const.VERSION` (currently `0.3.1`), plant label from device name,
 English only, single notify target, single config entry, no overwatering threshold, automatic
 panel registration, HACS distribution.
