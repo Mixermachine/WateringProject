@@ -249,7 +249,8 @@ test("10. card view shows moisture and battery and adapts its columns", async ({
   await openDashboard(page);
 
   await page.getByRole("button", { name: "Cards" }).click();
-  await expect(section(page, "dry").locator(".plant-grid")).toBeVisible();
+  // One grid per room: the dry section has a Bedroom and a Kitchen grid.
+  await expect(section(page, "dry").locator(".plant-grid").first()).toBeVisible();
   await expect(card(page).locator(".plant-row")).toHaveCount(0);
 
   // Name, moisture and battery without unfolding.
